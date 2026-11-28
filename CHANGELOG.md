@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0] - 2026-11-28
+
+### Added
+- Piper/VITS `.pt` ve `.ckpt` checkpoint dosyaları yüklendiğinde `piper.train.export_onnx` üzerinden otomatik `.onnx` dönüştürme (`src/scp_anons/converter.py`).
+- `pyproject.toml` içine isteğe bağlı `convert` ekstra bağımlılık grubu (`uv sync --extra convert`).
+- Web arayüzü model yükleyiciye `.pt` ve `.ckpt` desteği ve dönüştürme durum bildirimi.
+
 ## [1.1.0] - 2026-11-28
 
 ### Added

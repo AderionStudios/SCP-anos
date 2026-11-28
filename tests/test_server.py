@@ -146,6 +146,16 @@ def test_api_error_responses(tmp_path: Path) -> None:
     )
     assert err_resp.status_code == 500
 
+    # Uploading a .ckpt without torch/lightning should return 422
+    ckpt_resp = client.post(
+        "/api/models/upload",
+        files={
+            "onnx_file": ("voice.ckpt", b"CKPT", "application/octet-stream"),
+            "config_file": ("voice.json", SAMPLE_CONFIG, "application/json"),
+        },
+    )
+    assert ckpt_resp.status_code == 422
+
 
 def test_cli_parser_and_main(monkeypatch: pytest.MonkeyPatch) -> None:
     """CLI main should parse arguments and invoke run_server."""

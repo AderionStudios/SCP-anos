@@ -32,8 +32,13 @@ Ardından tarayıcıda **http://127.0.0.1:8000** adresini açın.
 Piper TTS ses modellerini [rhasspy/piper-voices (Hugging Face)](https://huggingface.co/rhasspy/piper-voices) üzerinden indirebilirsiniz (ör. `tr_TR-fahrettin-medium.onnx` + `tr_TR-fahrettin-medium.onnx.json` veya `tr_TR-dfki-medium`).
 
 İki yöntemden birini kullanabilirsiniz:
-1. **Web Arayüzünden:** `PIPER ONNX CANLI ANONS STÜDYOSU` bölümündeki **Model Yükle** formundan `.onnx` ve `.onnx.json` dosyalarını seçip yükleyin.
-2. **Klasöre Kopyalayarak:** İki dosyayı aynı adla `models/` klasörüne koyup sayfayı yenileyin.
+1. **Web Arayüzünden:** `PIPER ONNX CANLI ANONS STÜDYOSU` bölümündeki **Model Yükle / Dönüştür** formundan `.onnx` (veya Piper/VITS `.pt` / `.ckpt`) ile eşleşen `.onnx.json` / `.json` dosyasını seçip yükleyin.
+2. **Klasöre Kopyalayarak:** `.onnx` ve `.onnx.json` dosyalarını aynı adla `models/` klasörüne koyup sayfayı yenileyin.
+
+> **`.pt` / `.ckpt` Otomatik Dönüştürme:** Yüklediğiniz dosya `.pt` veya `.ckpt` (Piper/VITS checkpoint) ise sunucu otomatik olarak `.onnx` formatına çevirir. Bu özelliği etkinleştirmek için isteğe bağlı PyTorch bağımlılıklarını bir kez kurun:
+> ```bash
+> uv sync --extra convert
+> ```
 
 ## Test ve QA
 
@@ -45,3 +50,7 @@ uv run python scripts/run_qa.py
 ## Git LFS Notu
 
 `*.wav` ve `*.onnx` dosyaları `.gitattributes` ile Git LFS tarafından takip edilir. İlk kullanım öncesi yerel repoda `git lfs install` çalıştırın.
+
+## Lisans
+
+Bu proje [Apache License 2.0](LICENSE) ile lisanslanmıştır.

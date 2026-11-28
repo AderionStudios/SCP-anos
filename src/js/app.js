@@ -235,16 +235,24 @@
     const onnxInput = studio.onnxFile;
     const configInput = studio.configFile;
     if (!onnxInput.files[0] || !configInput.files[0]) {
-      setStatusMessage(studio.status, "Lütfen hem .onnx hem .onnx.json seçin.");
+      setStatusMessage(
+        studio.status,
+        "Lütfen hem model (.onnx/.pt/.ckpt) hem yapılandırma (.json) seçin."
+      );
       return;
     }
 
+    const selectedName = onnxInput.files[0].name.toLowerCase();
+    const needsConvert = selectedName.endsWith(".pt") || selectedName.endsWith(".ckpt");
     const formData = new FormData();
     formData.append("onnx_file", onnxInput.files[0]);
     formData.append("config_file", configInput.files[0]);
 
     studio.uploadBtn.disabled = true;
-    setStatusMessage(studio.status, "");
+    setStatusMessage(
+      studio.status,
+      needsConvert ? "Checkpoint .onnx formatına dönüştürülüyor..." : ""
+    );
     try {
       const response = await fetch(`${APP_CONFIG.apiBase}/models/upload`, {
         method: "POST",
@@ -259,7 +267,7 @@
         studio.model.value = payload.model.id;
       }
       studio.uploadForm.reset();
-      logDebug("Uploaded Piper model", payload.model);
+      logDebug("Uploaded Piper model", payload);
     } catch (error) {
       setStatusMessage(studio.status, String(error.message || error));
     } finally {

@@ -14,7 +14,12 @@ from pydantic import BaseModel, Field
 from scp_anons import __version__
 from scp_anons.audio_dsp import VALID_PROFILES, process_announcement
 from scp_anons.config import DEFAULT_MAX_UPLOAD_BYTES, AppPaths, get_default_paths
-from scp_anons.models import list_voice_models, resolve_voice_model, save_uploaded_model
+from scp_anons.converter import ConversionError, is_conversion_available
+from scp_anons.models import (
+    list_voice_models,
+    resolve_voice_model,
+    save_or_convert_uploaded_model,
+)
 from scp_anons.tts import PiperSynthesizer
 
 LOGGER = logging.getLogger(__name__)
@@ -51,8 +56,12 @@ def create_app(
     app = FastAPI(title="SCP Anons PA System V6", version=__version__)
 
     @app.get("/api/health")
-    def health_check() -> dict[str, str]:
-        return {"status": "ok", "version": __version__}
+    def health_check() -> dict[str, Any]:
+        return {
+            "status": "ok",
+            "version": __version__,
+            "checkpoint_conversion": is_conversion_available(),
+        }
 
     @app.get("/api/models")
     def get_models() -> dict[str, list[dict[str, Any]]]:
@@ -64,20 +73,22 @@ def create_app(
         onnx_file: Annotated[UploadFile, File(...)],
         config_file: Annotated[UploadFile, File(...)],
     ) -> dict[str, Any]:
-        onnx_bytes = await onnx_file.read()
+        model_bytes = await onnx_file.read()
         config_bytes = await config_file.read()
         try:
-            saved = save_uploaded_model(
+            saved, converted = save_or_convert_uploaded_model(
                 models_dir=resolved_paths.models_dir,
-                onnx_name=onnx_file.filename or "",
-                onnx_bytes=onnx_bytes,
+                model_name=onnx_file.filename or "",
+                model_bytes=model_bytes,
                 config_name=config_file.filename or "",
                 config_bytes=config_bytes,
                 max_bytes=max_upload_bytes,
             )
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
-        return {"model": saved.to_public_dict()}
+        except ConversionError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        return {"model": saved.to_public_dict(), "converted": converted}
 
     @app.post("/api/synthesize")
     def synthesize_announcement(request: SynthesizeRequest) -> Response:

@@ -7,12 +7,14 @@ from pathlib import Path
 
 import pytest
 
+import scp_anons.models as models_module
 from scp_anons.models import (
     build_display_name,
     list_voice_models,
     read_model_metadata,
     resolve_voice_model,
     sanitize_model_stem,
+    save_or_convert_uploaded_model,
     save_uploaded_model,
 )
 
@@ -117,3 +119,51 @@ def test_save_uploaded_model_validation_errors(tmp_path: Path) -> None:
 
     with pytest.raises(ValueError, match="object"):
         save_uploaded_model(tmp_path, "a.onnx", b"x", "a.onnx.json", b"[]", 100)
+
+
+def test_save_or_convert_checkpoint_flow(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Uploading .pt/.ckpt should invoke converter and save resulting .onnx."""
+
+    def _fake_convert(ckpt_path: Path, output_onnx: Path) -> Path:
+        assert ckpt_path.is_file()
+        output_onnx.write_bytes(b"CONVERTED_ONNX")
+        return output_onnx
+
+    monkeypatch.setattr(models_module, "convert_checkpoint_to_onnx", _fake_convert)
+
+    model, converted = save_or_convert_uploaded_model(
+        models_dir=tmp_path,
+        model_name="tr_TR-custom.ckpt",
+        model_bytes=b"CKPT_DATA",
+        config_name="tr_TR-custom.json",
+        config_bytes=SAMPLE_CONFIG,
+        max_bytes=1024,
+    )
+    assert converted is True
+    assert model.id == "tr_TR-custom"
+    assert (tmp_path / "tr_TR-custom.onnx").read_bytes() == b"CONVERTED_ONNX"
+    assert (tmp_path / "tr_TR-custom.onnx.json").is_file()
+
+    with pytest.raises(ValueError, match=r"\.onnx, \.pt, or \.ckpt"):
+        save_or_convert_uploaded_model(
+            tmp_path, "bad.bin", b"x", "bad.json", SAMPLE_CONFIG, 1024
+        )
+    with pytest.raises(ValueError, match=r"\.json"):
+        save_or_convert_uploaded_model(
+            tmp_path, "v.pt", b"x", "v.txt", SAMPLE_CONFIG, 1024
+        )
+    with pytest.raises(ValueError, match="same stem"):
+        save_or_convert_uploaded_model(
+            tmp_path, "v1.pt", b"x", "v2.json", SAMPLE_CONFIG, 1024
+        )
+    with pytest.raises(ValueError, match="empty"):
+        save_or_convert_uploaded_model(
+            tmp_path, "v.pt", b"", "v.json", SAMPLE_CONFIG, 1024
+        )
+    with pytest.raises(ValueError, match="size limit"):
+        save_or_convert_uploaded_model(
+            tmp_path, "v.pt", b"x" * 50, "v.json", SAMPLE_CONFIG, 10
+        )
