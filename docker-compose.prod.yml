@@ -1,0 +1,38 @@
+services:
+  scp-anons:
+    image: ghcr.io/aderionstudios/scp-anos:latest
+    container_name: scp-anons
+    restart: unless-stopped
+    volumes:
+      - scp_anons_models:/app/models:Z
+      - scp_anons_data:/app/data:Z
+      - scp_anons_saved:/app/assets/saved:Z
+    networks:
+      cloud_public:
+        aliases:
+          - scp-anons
+    security_opt:
+      - "label=disable"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    deploy:
+      resources:
+        limits:
+          cpus: "2.00"
+          memory: 2G
+        reservations:
+          cpus: "0.25"
+          memory: 512M
+
+volumes:
+  scp_anons_models:
+  scp_anons_data:
+  scp_anons_saved:
+
+networks:
+  cloud_public:
+    external: true
