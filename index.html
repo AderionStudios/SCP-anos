@@ -13,12 +13,15 @@
       <small class="system-tag">FOUNDATION INTERNAL SYSTEM // AUDIO ENGINEERING</small>
       <h1>PA SYSTEM — V6</h1>
       <p class="subtitle">
-        Sinyalle eşleştirilmiş stereo hoparlör · Kesintisiz geçiş · Çevrimdışı WAV
+        Sinyalle eşleştirilmiş stereo hoparlör · Kesintisiz geçiş · Çevrimdışı WAV &amp;
+        Piper ONNX Stüdyosu
       </p>
     </header>
 
     <main>
-      <section class="control-panel" aria-label="Anons kontrolleri">
+      <section class="control-panel" aria-label="Hazır anons kontrolleri">
+        <h2 class="panel-title">HAZIR ANONS BANKASI (24 KAYIT)</h2>
+
         <div class="field-group">
           <label for="lang">DİL / LANGUAGE</label>
           <select id="lang" name="lang">
@@ -56,12 +59,70 @@
           <a id="save" class="action-link" download>WAV kaydet</a>
         </div>
       </section>
+
+      <section class="control-panel" aria-label="Piper ONNX canlı anons stüdyosu">
+        <h2 class="panel-title">PIPER ONNX CANLI ANONS STÜDYOSU</h2>
+        <p id="studio-hint" class="studio-hint">
+          Yerel sunucu kontrol ediliyor...
+        </p>
+
+        <form id="upload-form" class="upload-box">
+          <div class="field-group">
+            <label for="onnx-file">YENİ SES MODELİ (.onnx)</label>
+            <input id="onnx-file" type="file" accept=".onnx" required />
+          </div>
+          <div class="field-group">
+            <label for="config-file">MODEL YAPILANDIRMASI (.onnx.json)</label>
+            <input id="config-file" type="file" accept=".json" required />
+          </div>
+          <button id="upload-btn" type="submit">Model Yükle</button>
+        </form>
+
+        <div class="field-group">
+          <label for="studio-model">YÜKLÜ ONNX MODELİ</label>
+          <select id="studio-model" name="studio-model">
+            <option value="">Yüklü model bulunamadı</option>
+          </select>
+        </div>
+
+        <div class="field-group">
+          <label for="studio-profile">PA EFEKT PROFİLİ</label>
+          <select id="studio-profile" name="studio-profile">
+            <option value="dry">A — Hafif eşleştirme</option>
+            <option value="pa" selected>B — Sinyalle uyumlu tesis hoparlörü</option>
+            <option value="cassie">C — Koyu metalik tesis hoparlörü</option>
+            <option value="emergency">D — Dar bant acil durum</option>
+          </select>
+        </div>
+
+        <div class="field-group">
+          <label for="studio-text">ÖZEL ANONS METNİ</label>
+          <textarea
+            id="studio-text"
+            rows="3"
+            placeholder="Anons metnini buraya yazın..."
+          ></textarea>
+        </div>
+
+        <label class="checkbox-label" for="studio-chime">
+          <input id="studio-chime" type="checkbox" checked />
+          Tesis giriş sinyalini ekle (205 ms örtüşme)
+        </label>
+
+        <p id="studio-status" class="status-message" role="alert" hidden></p>
+
+        <audio id="studio-audio" controls preload="metadata"></audio>
+
+        <div class="actions">
+          <button id="studio-generate" type="button">Anons Üret</button>
+          <a id="studio-save" class="action-link" hidden download>Üretilen WAV kaydet</a>
+        </div>
+      </section>
     </main>
 
     <footer class="page-footer">
-      24 kayıt · Sinyal ve konuşma 205 ms örtüşür; arada ek sessizlik yok. Efektler
-      kaynak sinyale yaklaşık eşleştirildi. B profili önerilir. Ses seviyesini düşükten
-      başlat.
+      24 hazır kayıt + yerel Piper ONNX stüdyosu · Sinyal ve konuşma 205 ms örtüşür;
+      arada ek sessizlik yok. B profili önerilir. Ses seviyesini düşükten başlat.
     </footer>
   </body>
 </html>

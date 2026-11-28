@@ -1,56 +1,47 @@
 # SCP Anons — PA System V6
 
-Foundation / PA Lab V6: Çevrimdışı WAV ses bankası içeren modüler, web tabanlı anons sistemi.
+Foundation / PA Lab V6: Çevrimdışı 24 WAV anons bankası ve yerel **Piper `.onnx` Canlı Anons Stüdyosu** içeren modüler web & Python uygulaması.
 
 ## Özellikler
 
-- **Diller:** Türkçe (Fahrettin) / English (Ryan)
-- **Olaylar:** Muhafaza ihlali, Vardiya anonsu, Elektrik kesintisi
-- **Ses Profilleri:**
-  - `A` — Hafif eşleştirme (`dry`)
-  - `B` — Sinyalle uyumlu tesis hoparlörü (`pa`, önerilen)
-  - `C` — Koyu metalik tesis hoparlörü (`cassie`)
-  - `D` — Dar bant acil durum (`emergency`)
-- **Kayıt:** `assets/audio/` altında 24 adet çevrimdışı WAV kaydı ve WAV indirme desteği
+- **Hazır Anons Bankası:** Türkçe (Fahrettin) / English (Ryan) — 24 çevrimdışı WAV kaydı.
+- **Piper ONNX Canlı Stüdyosu:**
+  - Tarayıcıdan yeni `.onnx` + `.onnx.json` Piper ses modelleri yükleme (veya doğrudan `models/` klasörüne kopyalama).
+  - İstediğiniz özel anons metnini canlı sentezleyip WAV olarak dinleme ve indirme.
+- **PA Ses Profilleri (Hazır + Canlı DSP):**
+  - `A` (`dry`) — Hafif eşleştirme
+  - `B` (`pa`, önerilen) — Sinyalle uyumlu tesis hoparlörü
+  - `C` (`cassie`) — Koyu metalik tesis hoparlörü
+  - `D` (`emergency`) — Dar bant acil durum
+- **Giriş Sinyali:** `assets/audio/intro_chime.wav` ile 205 ms örtüşmeli otantik tesis anons sinyali.
 
-## Proje Yapısı
+## Kurulum ve Çalıştırma (Python 3.11+)
 
-```text
-SCP-Anons/
-├── index.html              # Ana arayüz
-├── src/
-│   ├── css/
-│   │   └── styles.css      # Arayüz stilleri
-│   └── js/
-│       ├── data.js         # Yapılandırma ve anons metinleri
-│       └── app.js          # Arayüz ve ses oynatma mantığı
-├── assets/
-│   └── audio/              # 24 adet WAV ses dosyası (Git LFS)
-├── scripts/
-│   └── run_qa.py           # QA ve test çalıştırıcı
-├── tests/
-│   └── test_project.py     # Yapı ve WAV bütünlük testleri
-├── .gitattributes          # *.wav için Git LFS kuralı
-├── .gitlab-ci.yml          # GitLab CI yapılandırması
-└── .github/workflows/      # GitHub Actions yapılandırması
+```bash
+uv sync --python 3.11
+uv run scp-anons
 ```
 
-## Kullanım
+Ardından tarayıcıda **http://127.0.0.1:8000** adresini açın.
 
-1. `index.html` dosyasını doğrudan modern bir tarayıcıda açabilir veya yerel bir sunucu ile servis edebilirsiniz:
-   ```bash
-   python3 -m http.server 8000
-   ```
-2. Ayrıntılı hata ayıklama günlükleri (debug) için tarayıcı adresine `?debug=true` ekleyin veya konsoldan `localStorage.setItem("scp_anons_debug", "true")` çalıştırın.
+- Debug günlükleri için: `uv run scp-anons --debug`
+- Farklı port için: `uv run scp-anons --port 8080`
+
+## Yeni `.onnx` Ses Modeli Ekleme
+
+Piper TTS ses modellerini [rhasspy/piper-voices (Hugging Face)](https://huggingface.co/rhasspy/piper-voices) üzerinden indirebilirsiniz (ör. `tr_TR-fahrettin-medium.onnx` + `tr_TR-fahrettin-medium.onnx.json` veya `tr_TR-dfki-medium`).
+
+İki yöntemden birini kullanabilirsiniz:
+1. **Web Arayüzünden:** `PIPER ONNX CANLI ANONS STÜDYOSU` bölümündeki **Model Yükle** formundan `.onnx` ve `.onnx.json` dosyalarını seçip yükleyin.
+2. **Klasöre Kopyalayarak:** İki dosyayı aynı adla `models/` klasörüne koyup sayfayı yenileyin.
 
 ## Test ve QA
 
-Tüm kod hijyeni ve WAV bütünlük testlerini çalıştırmak için:
-
 ```bash
-python3 scripts/run_qa.py
+uv run pytest --cov=src/scp_anons --cov-report=term-missing --cov-fail-under=90
+uv run python scripts/run_qa.py
 ```
 
 ## Git LFS Notu
 
-`assets/audio/*.wav` dosyaları `.gitattributes` üzerinden Git LFS ile takip edilir. Depoyu klonladıktan veya ilk commit öncesinde yerel makinede bir kez `git lfs install` komutunun çalıştırılmış olması gerekir.
+`*.wav` ve `*.onnx` dosyaları `.gitattributes` ile Git LFS tarafından takip edilir. İlk kullanım öncesi yerel repoda `git lfs install` çalıştırın.

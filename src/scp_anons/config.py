@@ -1,0 +1,53 @@
+"""Configuration dataclasses and logging setup for SCP Anons."""
+
+from __future__ import annotations
+
+import logging
+from dataclasses import dataclass
+from pathlib import Path
+
+DEFAULT_HOST = "127.0.0.1"
+DEFAULT_PORT = 8000
+DEFAULT_MAX_UPLOAD_BYTES = 150 * 1024 * 1024  # 150 MB
+
+
+@dataclass(frozen=True)
+class AppPaths:
+    """Filesystem locations used by the web server and TTS studio."""
+
+    project_root: Path
+    models_dir: Path
+    audio_dir: Path
+    chime_path: Path
+
+
+@dataclass(frozen=True)
+class ServerConfig:
+    """Runtime settings for the local HTTP server."""
+
+    host: str = DEFAULT_HOST
+    port: int = DEFAULT_PORT
+    debug: bool = False
+    max_upload_bytes: int = DEFAULT_MAX_UPLOAD_BYTES
+
+
+def get_default_paths(project_root: Path | None = None) -> AppPaths:
+    """Resolve standard project directories from the repository root."""
+    root = project_root or Path(__file__).resolve().parent.parent.parent
+    audio_dir = root / "assets" / "audio"
+    return AppPaths(
+        project_root=root,
+        models_dir=root / "models",
+        audio_dir=audio_dir,
+        chime_path=audio_dir / "intro_chime.wav",
+    )
+
+
+def configure_logging(debug: bool) -> None:
+    """Configure root logging with INFO or DEBUG verbosity."""
+    level = logging.DEBUG if debug else logging.INFO
+    logging.basicConfig(
+        level=level,
+        format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+        force=True,
+    )

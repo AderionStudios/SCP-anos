@@ -1,10 +1,10 @@
 """Automated integrity and structure tests for SCP Anons PA System V6."""
 
-from html.parser import HTMLParser
-from pathlib import Path
 import re
 import unittest
 import wave
+from html.parser import HTMLParser
+from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 INDEX_HTML = PROJECT_ROOT / "index.html"
@@ -146,13 +146,14 @@ class TestAudioAssets(unittest.TestCase):
     """Verify that all 24 WAV audio files exist and have valid WAV headers."""
 
     def test_expected_wav_inventory(self) -> None:
-        """assets/audio/ must contain the exact 24 expected WAV files."""
+        """assets/audio/ must contain the 24 preset WAVs plus intro_chime.wav."""
         expected = {
             f"{lang}_{event}_{profile}.wav"
             for lang in LANGUAGES
             for event in EVENTS
             for profile in PROFILES
         }
+        expected.add("intro_chime.wav")
         actual = {p.name for p in AUDIO_DIR.glob("*.wav")}
         self.assertEqual(actual, expected)
 

@@ -1,5 +1,5 @@
 /**
- * Main UI controller for SCP Anons PA System V6.
+ * Main UI controller for SCP Anons PA System V6 and Piper ONNX Studio.
  * Enable debug logs via `?debug=true` in the URL or
  * `localStorage.setItem("scp_anons_debug", "true")`.
  */
@@ -107,7 +107,7 @@
   }
 
   /**
-   * Update the audio element source and optionally start playback.
+   * Update an audio element source and optionally start playback.
    * @param {HTMLAudioElement} audioEl
    * @param {string} audioPath
    * @param {boolean} shouldPlay
@@ -134,7 +134,7 @@
   }
 
   /**
-   * Update the WAV download link attributes.
+   * Update a WAV download link's attributes.
    * @param {HTMLAnchorElement} linkEl
    * @param {string} audioPath
    * @param {string} filename
@@ -142,6 +142,7 @@
   function updateDownloadLink(linkEl, audioPath, filename) {
     linkEl.href = audioPath;
     linkEl.download = filename;
+    linkEl.hidden = false;
   }
 
   /**
@@ -167,12 +168,12 @@
   }
 
   /**
-   * Synchronize audio playback, download link, and transcript with current inputs.
+   * Synchronize preset audio playback, download link, and transcript.
    * @param {Record<string, HTMLElement>} elements
    * @param {{ lastEffectProfile: string }} state
    * @param {boolean} shouldPlay
    */
-  function syncView(elements, state, shouldPlay) {
+  function syncPresetView(elements, state, shouldPlay) {
     const lang = elements.lang.value;
     const eventName = elements.event.value;
     const profile = elements.profile.value;
@@ -186,15 +187,175 @@
     updateAudioSource(elements.audio, audioPath, shouldPlay, elements.status);
     updateDownloadLink(elements.save, audioPath, buildDownloadName(audioKey));
     updateTranscript(elements.msg, getTranscriptText(lang, eventName));
-
-    logDebug("View synchronized", { audioKey, audioPath, shouldPlay });
+    logDebug("Preset view synchronized", { audioKey, audioPath, shouldPlay });
   }
 
   /**
-   * Wire up DOM listeners and initialize the application state.
+   * Populate the ONNX model dropdown from server metadata.
+   * @param {HTMLSelectElement} selectEl
+   * @param {Array<{ id: string, name: string, language: string }>} models
+   */
+  function renderModelOptions(selectEl, models) {
+    selectEl.innerHTML = "";
+    if (models.length === 0) {
+      const emptyOpt = document.createElement("option");
+      emptyOpt.value = "";
+      emptyOpt.textContent = "Yüklü model yok — yukarıdan .onnx yükleyin";
+      selectEl.appendChild(emptyOpt);
+      return;
+    }
+    for (const model of models) {
+      const option = document.createElement("option");
+      option.value = model.id;
+      option.textContent = `${model.name} (${model.language})`;
+      selectEl.appendChild(option);
+    }
+  }
+
+  /**
+   * Fetch installed Piper ONNX models from the local API.
+   * @param {HTMLSelectElement} selectEl
+   * @param {HTMLElement} statusEl
+   */
+  async function refreshModels(selectEl, statusEl) {
+    const response = await fetch(`${APP_CONFIG.apiBase}/models`);
+    if (!response.ok) {
+      throw new Error(`Model listesi alınamadı (HTTP ${response.status})`);
+    }
+    const payload = await response.json();
+    renderModelOptions(selectEl, payload.models || []);
+    setStatusMessage(statusEl, "");
+  }
+
+  /**
+   * Upload a new .onnx and .onnx.json pair to the local server.
+   * @param {Record<string, HTMLElement>} studio
+   */
+  async function handleModelUpload(studio) {
+    const onnxInput = studio.onnxFile;
+    const configInput = studio.configFile;
+    if (!onnxInput.files[0] || !configInput.files[0]) {
+      setStatusMessage(studio.status, "Lütfen hem .onnx hem .onnx.json seçin.");
+      return;
+    }
+
+    const formData = new FormData();
+    formData.append("onnx_file", onnxInput.files[0]);
+    formData.append("config_file", configInput.files[0]);
+
+    studio.uploadBtn.disabled = true;
+    setStatusMessage(studio.status, "");
+    try {
+      const response = await fetch(`${APP_CONFIG.apiBase}/models/upload`, {
+        method: "POST",
+        body: formData,
+      });
+      const payload = await response.json();
+      if (!response.ok) {
+        throw new Error(payload.detail || "Model yüklenemedi.");
+      }
+      await refreshModels(studio.model, studio.status);
+      if (payload.model && payload.model.id) {
+        studio.model.value = payload.model.id;
+      }
+      studio.uploadForm.reset();
+      logDebug("Uploaded Piper model", payload.model);
+    } catch (error) {
+      setStatusMessage(studio.status, String(error.message || error));
+    } finally {
+      studio.uploadBtn.disabled = false;
+    }
+  }
+
+  /**
+   * Request live Piper TTS synthesis with PA DSP effects from the local server.
+   * @param {Record<string, HTMLElement>} studio
+   * @param {{ studioUrl: string | null }} state
+   */
+  async function handleSynthesize(studio, state) {
+    const modelId = studio.model.value;
+    const text = studio.text.value.trim();
+    const profile = studio.profile.value;
+    const includeChime = studio.chime.checked;
+
+    if (!modelId) {
+      setStatusMessage(studio.status, "Önce bir .onnx ses modeli yükleyin.");
+      return;
+    }
+    if (!text) {
+      setStatusMessage(studio.status, "Lütfen anons metnini yazın.");
+      return;
+    }
+
+    studio.generateBtn.disabled = true;
+    setStatusMessage(studio.status, "");
+    try {
+      const response = await fetch(`${APP_CONFIG.apiBase}/synthesize`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model_id: modelId,
+          text,
+          profile,
+          include_chime: includeChime,
+        }),
+      });
+      if (!response.ok) {
+        const errPayload = await response.json().catch(() => ({}));
+        throw new Error(errPayload.detail || `Sentez hatası (HTTP ${response.status})`);
+      }
+
+      const wavBlob = await response.blob();
+      if (state.studioUrl) {
+        URL.revokeObjectURL(state.studioUrl);
+      }
+      state.studioUrl = URL.createObjectURL(wavBlob);
+      const filename = `V6_custom_${modelId}_${profile}.wav`;
+      updateAudioSource(studio.audio, state.studioUrl, true, studio.status);
+      updateDownloadLink(studio.save, state.studioUrl, filename);
+      logDebug("Synthesized custom announcement", { modelId, profile, includeChime });
+    } catch (error) {
+      setStatusMessage(studio.status, String(error.message || error));
+    } finally {
+      studio.generateBtn.disabled = false;
+    }
+  }
+
+  /**
+   * Probe the local Python API and enable or disable the ONNX Studio panel.
+   * @param {Record<string, HTMLElement>} studio
+   */
+  async function connectStudioBackend(studio) {
+    if (globalScope.location.protocol === "file:") {
+      studio.hint.textContent =
+        "Canlı ONNX stüdyosu için yerel sunucuyu başlatın: uv run scp-anons";
+      studio.uploadBtn.disabled = true;
+      studio.generateBtn.disabled = true;
+      return;
+    }
+
+    try {
+      const response = await fetch(`${APP_CONFIG.apiBase}/health`);
+      if (!response.ok) {
+        throw new Error("API offline");
+      }
+      studio.hint.textContent =
+        "Yerel Piper ONNX sunucusu aktif — model yükleyip anons üretebilirsiniz.";
+      studio.hint.classList.add("online");
+      await refreshModels(studio.model, studio.status);
+    } catch (_error) {
+      studio.hint.textContent =
+        "Yerel sunucuya ulaşılamadı. Başlatmak için: uv run scp-anons";
+      studio.uploadBtn.disabled = true;
+      studio.generateBtn.disabled = true;
+    }
+  }
+
+  /**
+   * Wire up preset player and ONNX studio controls.
    */
   function initApp() {
-    const elements = {
+    const presetElements = {
       lang: getRequiredElement("lang"),
       event: getRequiredElement("event"),
       profile: getRequiredElement("profile"),
@@ -205,29 +366,62 @@
       save: getRequiredElement("save"),
     };
 
-    const state = {
-      lastEffectProfile: APP_CONFIG.defaultEffectProfile,
+    const studioElements = {
+      hint: getRequiredElement("studio-hint"),
+      uploadForm: getRequiredElement("upload-form"),
+      onnxFile: getRequiredElement("onnx-file"),
+      configFile: getRequiredElement("config-file"),
+      uploadBtn: getRequiredElement("upload-btn"),
+      model: getRequiredElement("studio-model"),
+      profile: getRequiredElement("studio-profile"),
+      text: getRequiredElement("studio-text"),
+      chime: getRequiredElement("studio-chime"),
+      status: getRequiredElement("studio-status"),
+      audio: getRequiredElement("studio-audio"),
+      generateBtn: getRequiredElement("studio-generate"),
+      save: getRequiredElement("studio-save"),
     };
 
-    for (const selectEl of [elements.lang, elements.event, elements.profile]) {
-      selectEl.addEventListener("change", () => syncView(elements, state, false));
+    const state = {
+      lastEffectProfile: APP_CONFIG.defaultEffectProfile,
+      studioUrl: null,
+    };
+
+    for (const selectEl of [
+      presetElements.lang,
+      presetElements.event,
+      presetElements.profile,
+    ]) {
+      selectEl.addEventListener("change", () =>
+        syncPresetView(presetElements, state, false)
+      );
     }
 
-    elements.compare.addEventListener("click", () => {
-      toggleCompareProfile(elements.profile, state);
-      syncView(elements, state, true);
+    presetElements.compare.addEventListener("click", () => {
+      toggleCompareProfile(presetElements.profile, state);
+      syncPresetView(presetElements, state, true);
     });
 
-    elements.audio.addEventListener("error", () => {
-      const failedSrc = elements.audio.getAttribute("src") || "";
+    presetElements.audio.addEventListener("error", () => {
+      const failedSrc = presetElements.audio.getAttribute("src") || "";
       setStatusMessage(
-        elements.status,
+        presetElements.status,
         `Ses dosyası yüklenemedi: ${failedSrc}`
       );
       logDebug("Audio element reported an error", { failedSrc });
     });
 
-    syncView(elements, state, false);
+    studioElements.uploadForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+      handleModelUpload(studioElements);
+    });
+
+    studioElements.generateBtn.addEventListener("click", () => {
+      handleSynthesize(studioElements, state);
+    });
+
+    syncPresetView(presetElements, state, false);
+    connectStudioBackend(studioElements);
   }
 
   if (document.readyState === "loading") {

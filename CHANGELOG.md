@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2026-11-28
+
+### Added
+- Yerel Piper `.onnx` canlı anons stüdyosu (`src/scp_anons/`): FastAPI sunucusu, `.onnx` + `.onnx.json` model yükleme ve canlı ses sentezi.
+- A/B/C/D tesis hoparlörü PA efekt motoru (`audio_dsp.py`) ve `assets/audio/intro_chime.wav` ile 205 ms örtüşmeli giriş sinyali miksajı.
+- Tarayıcı arayüzünde **Piper ONNX Canlı Anons Stüdyosu** paneli (model yükleme, özel metin girişi, PA profili seçimi, canlı dinleme ve WAV indirme).
+- `pyproject.toml`, `uv.lock` (Python `>=3.11`), `%90+` kapsamlı `pytest` test paketi ve `ruff`/`flake8`/`bandit`/`mypy` QA boru hattı.
+
 ## [1.0.0] - 2026-11-28
 
 ### Changed
