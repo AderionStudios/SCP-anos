@@ -49,6 +49,8 @@ def run_server(host: str, port: int, debug: bool) -> None:
         host=host,
         port=port,
         log_level="debug" if debug else "info",
+        proxy_headers=True,
+        forwarded_allow_ips="*",
     )
 
 

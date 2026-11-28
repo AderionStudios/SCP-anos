@@ -27,6 +27,22 @@ Ardından tarayıcıda **http://127.0.0.1:8000** adresini açın.
 - Debug günlükleri için: `uv run scp-anons --debug`
 - Farklı port için: `uv run scp-anons --port 8080`
 
+## Docker / Podman & Cloudflare Tunnel (`cloud_public`) ile Çalıştırma
+
+Bu `docker-compose.yml`, mevcut `cf-tunnel` konteynerinizin bulunduğu harici **`cloud_public`** ağına doğrudan bağlanacak şekilde ayarlanmıştır (`pal-clouddyy-stack` ile uyumlu).
+
+```bash
+# Eğer cloud_public ağı henüz yoksa bir kez oluşturun:
+podman network create cloud_public
+
+# Başlatın (Podman veya Docker):
+podman compose up -d --build
+# veya: docker compose up -d --build
+```
+
+- Yerel erişim: `http://127.0.0.1:8000`
+- **Cloudflare Zero Trust (`flaouve.dev`):** Public Hostname servis hedefini **`http://scp-anons:8000`** yapmanız yeterlidir.
+
 ## Test ve QA
 
 ```bash

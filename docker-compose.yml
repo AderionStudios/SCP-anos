@@ -1,0 +1,38 @@
+services:
+  scp-anons:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: scp-anons:latest
+    container_name: scp-anons
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${APP_PORT:-8000}:8000"
+    volumes:
+      - ./models:/app/models:Z
+      - ./data:/app/data:Z
+      - ./assets/saved:/app/assets/saved:Z
+    networks:
+      cloud_public:
+        aliases:
+          - scp-anons
+    security_opt:
+      - "label=disable"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    deploy:
+      resources:
+        limits:
+          cpus: "2.00"
+          memory: 2G
+        reservations:
+          cpus: "0.25"
+          memory: 512M
+
+networks:
+  cloud_public:
+    external: true
