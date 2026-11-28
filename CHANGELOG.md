@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.0] - 2026-11-28
+
+### Removed
+- **BREAKING:** Sabit 24 adet önceden kaydedilmiş anons WAV dosyası (`assets/audio/tr_*.wav`, `assets/audio/en_*.wav`) ve statik "Hazır Anons Bankası" kaldırıldı; yalnızca otantik tesis giriş sinyali (`intro_chime.wav`) korundu.
+
+### Added
+- **Dinamik Şablonlu Anons Oluşturucu (`src/scp_anons/templates.py`):** `{birim}`, `{bolge}`, `{scp}`, `{sektor}` gibi değişken alanlarla tek tıkla anons üretme, yeni şablon kaydetme ve silme (kopyala-yapıştır gerekmez).
+- **Kayıtlı WAV Kütüphanesi (`src/scp_anons/library.py`):** Üretilen anonsları doğrudan kütüphaneye kaydetme, dışarıdan normal `.wav` yükleme, oynatma, indirme ve silme.
+
 ## [1.3.0] - 2026-11-28
 
 ### Added

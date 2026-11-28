@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Foundation / PA Lab V6</title>
+    <title>Foundation / PA System V6 — Dinamik Anons Stüdyosu</title>
     <link rel="stylesheet" href="src/css/styles.css" />
     <script src="src/js/data.js" defer></script>
     <script src="src/js/app.js" defer></script>
@@ -13,66 +13,119 @@
       <small class="system-tag">FOUNDATION INTERNAL SYSTEM // AUDIO ENGINEERING</small>
       <h1>PA SYSTEM — V6</h1>
       <p class="subtitle">
-        Sinyalle eşleştirilmiş stereo hoparlör · Kesintisiz geçiş · Çevrimdışı WAV &amp;
-        Piper ONNX Stüdyosu
+        Dinamik Şablonlu Anons Oluşturucu · Piper ONNX &amp; Kokoro-82M · WAV Kütüphanesi
       </p>
+      <p id="studio-hint" class="studio-hint">Yerel sunucu kontrol ediliyor...</p>
     </header>
 
     <main>
-      <section class="control-panel" aria-label="Hazır anons kontrolleri">
-        <h2 class="panel-title">HAZIR ANONS BANKASI (24 KAYIT)</h2>
+      <section class="control-panel" aria-label="Şablonlu anons oluşturucu">
+        <h2 class="panel-title">1. ŞABLONLU ANONS OLUŞTURUCU (DYNAMIC PATTERN PA)</h2>
 
         <div class="field-group">
-          <label for="lang">DİL / LANGUAGE</label>
-          <select id="lang" name="lang">
-            <option value="tr">Türkçe / Fahrettin</option>
-            <option value="en">English / Ryan</option>
-          </select>
+          <label for="template-select">KAYITLI ANONS ŞABLONU</label>
+          <div class="inline-row">
+            <select id="template-select" name="template-select">
+              <option value="">Şablonlar yükleniyor...</option>
+            </select>
+            <button id="template-delete-btn" type="button" class="btn-danger">Sil</button>
+          </div>
         </div>
+
+        <div id="slot-fields" class="slot-grid" aria-label="Değişken alanlar"></div>
 
         <div class="field-group">
-          <label for="event">OLAY</label>
-          <select id="event" name="event">
-            <option value="breach">Muhafaza ihlali</option>
-            <option value="routine">Vardiya anonsu</option>
-            <option value="power">Elektrik kesintisi</option>
-          </select>
+          <label for="studio-text">OLUŞTURULACAK ANONS METNİ (CANLI ÖNİZLEME)</label>
+          <textarea
+            id="studio-text"
+            rows="3"
+            placeholder="Şablon seçin veya doğrudan anons metninizi yazın..."
+          ></textarea>
         </div>
 
-        <div class="field-group">
-          <label for="profile">SES PROFİLİ</label>
-          <select id="profile" name="profile">
-            <option value="dry">A — Hafif eşleştirme</option>
-            <option value="pa" selected>B — Sinyalle uyumlu tesis hoparlörü</option>
-            <option value="cassie">C — Koyu metalik tesis hoparlörü</option>
-            <option value="emergency">D — Dar bant acil durum</option>
-          </select>
+        <details class="template-editor">
+          <summary>+ Yeni Şablon Kaydet / Mevcut Şablonu Düzenle</summary>
+          <form id="template-form" class="upload-box">
+            <div class="field-group">
+              <label for="tpl-name">ŞABLON ADI</label>
+              <input
+                id="tpl-name"
+                type="text"
+                placeholder="Örn: MTF Giriş Anonsu"
+                required
+              />
+            </div>
+            <div class="field-group">
+              <label for="tpl-pattern">
+                ŞABLON METNİ (Değişkenleri <code>{birim}</code> gibi süslü parantezle
+                yazın)
+              </label>
+              <textarea
+                id="tpl-pattern"
+                rows="2"
+                placeholder="Dikkat, dikkat. {birim} personeli {bolge} giriş sağlamıştır."
+                required
+              ></textarea>
+            </div>
+            <button id="tpl-save-btn" type="submit">Şablonu Kaydet</button>
+          </form>
+        </details>
+
+        <div class="two-col">
+          <div class="field-group">
+            <label for="studio-engine">SES MOTORU</label>
+            <select id="studio-engine" name="studio-engine">
+              <option value="piper" selected>Piper TTS (.onnx — TR / EN)</option>
+              <option value="kokoro">Kokoro-82M (.pt — EN / Çoklu Dil)</option>
+            </select>
+          </div>
+
+          <div class="field-group">
+            <label for="studio-model">YÜKLÜ SES MODELİ</label>
+            <select id="studio-model" name="studio-model">
+              <option value="">Yüklü model bulunamadı</option>
+            </select>
+          </div>
         </div>
 
-        <p id="msg" class="transcript" aria-live="polite"></p>
-        <p id="status" class="status-message" role="alert" hidden></p>
+        <div class="two-col">
+          <div class="field-group">
+            <label for="studio-profile">TESİS HOPARLÖRÜ PROFİLİ</label>
+            <select id="studio-profile" name="studio-profile">
+              <option value="dry">A — Hafif eşleştirme</option>
+              <option value="pa" selected>B — Sinyalle uyumlu tesis hoparlörü</option>
+              <option value="cassie">C — Koyu metalik tesis hoparlörü</option>
+              <option value="emergency">D — Dar bant acil durum</option>
+            </select>
+          </div>
 
-        <audio id="audio" controls preload="metadata"></audio>
+          <div class="field-group">
+            <label for="studio-save-name">KÜTÜPHANEYE KAYDET (İSTEĞE BAĞLI AD)</label>
+            <input
+              id="studio-save-name"
+              type="text"
+              placeholder="Örn: omega1_sektor4_giris"
+            />
+          </div>
+        </div>
+
+        <label class="checkbox-label" for="studio-chime">
+          <input id="studio-chime" type="checkbox" checked />
+          Tesis giriş sinyalini ekle (205 ms örtüşme)
+        </label>
+
+        <p id="studio-status" class="status-message" role="alert" hidden></p>
+
+        <audio id="studio-audio" controls preload="metadata"></audio>
 
         <div class="actions">
-          <button id="compare" type="button">A / seçili efekt karşılaştır</button>
-          <a id="save" class="action-link" download>WAV kaydet</a>
+          <button id="studio-generate" type="button">Anons Üret</button>
+          <a id="studio-save" class="action-link" hidden download>WAV İndir</a>
         </div>
       </section>
 
-      <section class="control-panel" aria-label="Canlı TTS anons stüdyosu">
-        <h2 class="panel-title">CANLI ANONS STÜDYOSU (PIPER ONNX + KOKORO-82M)</h2>
-        <p id="studio-hint" class="studio-hint">
-          Yerel sunucu kontrol ediliyor...
-        </p>
-
-        <div class="field-group">
-          <label for="studio-engine">SES MOTORU</label>
-          <select id="studio-engine" name="studio-engine">
-            <option value="piper" selected>Piper TTS (.onnx — TR / EN)</option>
-            <option value="kokoro">Kokoro-82M (.pt — EN / Çoklu Dil)</option>
-          </select>
-        </div>
+      <section class="control-panel" aria-label="Ses modeli yükleme">
+        <h2 class="panel-title">2. SES MODELLERİ YÜKLE (PIPER &amp; KOKORO)</h2>
 
         <form id="upload-form" class="upload-box">
           <div class="field-group">
@@ -93,52 +146,27 @@
           </div>
           <button id="kokoro-upload-btn" type="submit">Kokoro Sesi Yükle (.pt)</button>
         </form>
+      </section>
 
-        <div class="field-group">
-          <label for="studio-model">YÜKLÜ SES MODELİ</label>
-          <select id="studio-model" name="studio-model">
-            <option value="">Yüklü model bulunamadı</option>
-          </select>
-        </div>
+      <section class="control-panel" aria-label="Kayıtlı WAV kütüphanesi">
+        <h2 class="panel-title">3. KAYITLI WAV KÜTÜPHANESİ (YÜKLE &amp; OYNAT)</h2>
 
-        <div class="field-group">
-          <label for="studio-profile">PA EFEKT PROFİLİ</label>
-          <select id="studio-profile" name="studio-profile">
-            <option value="dry">A — Hafif eşleştirme</option>
-            <option value="pa" selected>B — Sinyalle uyumlu tesis hoparlörü</option>
-            <option value="cassie">C — Koyu metalik tesis hoparlörü</option>
-            <option value="emergency">D — Dar bant acil durum</option>
-          </select>
-        </div>
+        <form id="library-upload-form" class="upload-box">
+          <div class="field-group">
+            <label for="library-wav-file">NORMAL WAV DOSYASI YÜKLE (.wav)</label>
+            <input id="library-wav-file" type="file" accept=".wav,audio/wav" required />
+          </div>
+          <button id="library-upload-btn" type="submit">WAV Yükle</button>
+        </form>
 
-        <div class="field-group">
-          <label for="studio-text">ÖZEL ANONS METNİ</label>
-          <textarea
-            id="studio-text"
-            rows="3"
-            placeholder="Anons metnini buraya yazın..."
-          ></textarea>
-        </div>
-
-        <label class="checkbox-label" for="studio-chime">
-          <input id="studio-chime" type="checkbox" checked />
-          Tesis giriş sinyalini ekle (205 ms örtüşme)
-        </label>
-
-        <p id="studio-status" class="status-message" role="alert" hidden></p>
-
-        <audio id="studio-audio" controls preload="metadata"></audio>
-
-        <div class="actions">
-          <button id="studio-generate" type="button">Anons Üret</button>
-          <a id="studio-save" class="action-link" hidden download>Üretilen WAV kaydet</a>
-        </div>
+        <p id="library-status" class="status-message" role="alert" hidden></p>
+        <ul id="library-list" class="library-list"></ul>
       </section>
     </main>
 
     <footer class="page-footer">
-      24 hazır kayıt + yerel Piper ONNX stüdyosu · Sinyal ve konuşma 205 ms örtüşür;
-      arada ek sessizlik yok. B profili önerilir. Ses seviyesini düşükten başlat.
+      Dinamik şablonlu PA stüdyosu · Sinyal ve konuşma 205 ms örtüşür · B profili önerilir
+      · Ses seviyesini düşükten başlat.
     </footer>
   </body>
 </html>

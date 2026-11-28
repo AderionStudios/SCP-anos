@@ -1,4 +1,4 @@
-"""FastAPI web server for SCP Anons PA System V6, Piper ONNX, and Kokoro-82M."""
+"""FastAPI web server for SCP Anons PA System V6 (Modular Templates & TTS Studio)."""
 
 from __future__ import annotations
 
@@ -23,11 +23,18 @@ from scp_anons.kokoro_tts import (
     resolve_kokoro_voice,
     save_kokoro_voice,
 )
+from scp_anons.library import (
+    delete_saved_wav,
+    list_saved_wavs,
+    resolve_saved_wav,
+    save_wav_to_library,
+)
 from scp_anons.models import (
     list_voice_models,
     resolve_voice_model,
     save_or_convert_uploaded_model,
 )
+from scp_anons.templates import delete_template, load_templates, save_template
 from scp_anons.tts import PiperSynthesizer
 
 LOGGER = logging.getLogger(__name__)
@@ -41,6 +48,17 @@ class SynthesizeRequest(BaseModel):
     text: str = Field(..., min_length=1, max_length=2000)
     profile: str = Field(default="pa")
     include_chime: bool = Field(default=True)
+    save_name: str | None = Field(default=None, max_length=96)
+
+
+class TemplateRequest(BaseModel):
+    """Request payload to create or update an announcement pattern template."""
+
+    id: str | None = Field(default=None, max_length=64)
+    name: str = Field(..., min_length=1, max_length=120)
+    language: str = Field(default="tr", max_length=16)
+    pattern: str = Field(..., min_length=1, max_length=2000)
+    defaults: dict[str, str] = Field(default_factory=dict)
 
 
 def _mount_static_assets(app: FastAPI, project_root: Path) -> None:
@@ -122,6 +140,71 @@ def create_app(
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         return {"voice": saved.to_public_dict()}
 
+    @app.get("/api/templates")
+    def get_templates() -> dict[str, list[dict[str, Any]]]:
+        items = load_templates(resolved_paths.resolved_templates_path())
+        return {"templates": [item.to_public_dict() for item in items]}
+
+    @app.post("/api/templates", status_code=201)
+    def upsert_template(request: TemplateRequest) -> dict[str, Any]:
+        try:
+            saved = save_template(
+                templates_path=resolved_paths.resolved_templates_path(),
+                template_id=request.id,
+                name=request.name,
+                language=request.language,
+                pattern=request.pattern,
+                defaults=request.defaults,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return {"template": saved.to_public_dict()}
+
+    @app.delete("/api/templates/{template_id}", status_code=204)
+    def remove_template(template_id: str) -> Response:
+        try:
+            delete_template(resolved_paths.resolved_templates_path(), template_id)
+        except FileNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        return Response(status_code=204)
+
+    @app.get("/api/library")
+    def get_library() -> dict[str, list[dict[str, Any]]]:
+        items = list_saved_wavs(resolved_paths.resolved_saved_dir())
+        return {"items": [item.to_public_dict() for item in items]}
+
+    @app.post("/api/library/upload", status_code=201)
+    async def upload_library_wav(
+        wav_file: Annotated[UploadFile, File(...)],
+    ) -> dict[str, Any]:
+        wav_bytes = await wav_file.read()
+        try:
+            saved = save_wav_to_library(
+                saved_dir=resolved_paths.resolved_saved_dir(),
+                name=wav_file.filename or "",
+                wav_bytes=wav_bytes,
+                max_bytes=max_upload_bytes,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return {"item": saved.to_public_dict()}
+
+    @app.get("/api/library/{wav_id}")
+    def download_library_wav(wav_id: str) -> FileResponse:
+        try:
+            wav_path = resolve_saved_wav(resolved_paths.resolved_saved_dir(), wav_id)
+        except (ValueError, FileNotFoundError) as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        return FileResponse(wav_path, media_type="audio/wav", filename=wav_path.name)
+
+    @app.delete("/api/library/{wav_id}", status_code=204)
+    def remove_library_wav(wav_id: str) -> Response:
+        try:
+            delete_saved_wav(resolved_paths.resolved_saved_dir(), wav_id)
+        except (ValueError, FileNotFoundError) as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        return Response(status_code=204)
+
     @app.post("/api/synthesize")
     def synthesize_announcement(request: SynthesizeRequest) -> Response:
         if request.profile not in VALID_PROFILES:
@@ -152,6 +235,14 @@ def create_app(
                 profile=request.profile,
                 chime_path=chime_path,
             )
+
+            if request.save_name and request.save_name.strip():
+                save_wav_to_library(
+                    saved_dir=resolved_paths.resolved_saved_dir(),
+                    name=request.save_name.strip(),
+                    wav_bytes=processed_wav,
+                    max_bytes=max_upload_bytes,
+                )
         except FileNotFoundError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
         except ValueError as exc:

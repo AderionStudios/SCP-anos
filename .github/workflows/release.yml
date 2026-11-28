@@ -38,6 +38,7 @@ jobs:
           mkdir -p dist/stage/SCP-Anons
           cp index.html pyproject.toml uv.lock README.md CHANGELOG.md LICENSE dist/stage/SCP-Anons/
           cp -r src assets models dist/stage/SCP-Anons/
+          if [ -d data ]; then cp -r data dist/stage/SCP-Anons/; fi
           find dist/stage/SCP-Anons -name "__pycache__" -type d -exec rm -rf {} +
           (cd dist/stage && zip -r "../SCP-Anons-${TAG_NAME}.zip" SCP-Anons)
           (cd dist && sha256sum "SCP-Anons-${TAG_NAME}.zip" > SHA256SUMS.txt)

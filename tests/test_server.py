@@ -140,10 +140,42 @@ def test_health_index_upload_list_and_synthesize(tmp_path: Path) -> None:
             "text": "Attention all personnel.",
             "profile": "cassie",
             "include_chime": True,
+            "save_name": "omega1_alert",
         },
     )
     assert kokoro_synth.status_code == 200
     assert kokoro_synth.content.startswith(b"RIFF")
+
+    # Templates CRUD
+    templates_resp = client.get("/api/templates")
+    assert templates_resp.status_code == 200
+    assert len(templates_resp.json()["templates"]) >= 1
+
+    created_tpl = client.post(
+        "/api/templates",
+        json={
+            "name": "Custom Unit Alert",
+            "language": "tr",
+            "pattern": "Dikkat {birim} {bolge} giriş yaptı.",
+            "defaults": {"birim": "Omega-1", "bolge": "Sektör 4"},
+        },
+    )
+    assert created_tpl.status_code == 201
+    tpl_id = created_tpl.json()["template"]["id"]
+    assert client.delete(f"/api/templates/{tpl_id}").status_code == 204
+    assert client.delete("/api/templates/missing_id").status_code == 404
+
+    # Library upload, list, download, delete
+    lib_upload = client.post(
+        "/api/library/upload",
+        files={"wav_file": ("manual_clip.wav", _make_wav_bytes(), "audio/wav")},
+    )
+    assert lib_upload.status_code == 201
+    lib_items = client.get("/api/library").json()["items"]
+    assert {item["id"] for item in lib_items} == {"omega1_alert", "manual_clip"}
+    assert client.get("/api/library/manual_clip").status_code == 200
+    assert client.delete("/api/library/manual_clip").status_code == 204
+    assert client.get("/api/library/manual_clip").status_code == 404
 
 
 def test_api_error_responses(tmp_path: Path) -> None:

@@ -1,0 +1,62 @@
+[
+  {
+    "id": "mtf_entry_tr",
+    "name": "MTF / Birim Giriş Anonsu (TR)",
+    "language": "tr",
+    "pattern": "Dikkat, dikkat. {birim} personeli {bolge} bölgesine giriş sağlamıştır. Tüm personel protokol gereği konumunu korusun.",
+    "defaults": {
+      "birim": "Alpha-1",
+      "bolge": "Sektör 3"
+    }
+  },
+  {
+    "id": "breach_tr",
+    "name": "Muhafaza İhlali (TR)",
+    "language": "tr",
+    "pattern": "Dikkat. {scp} muhafaza alanından kaçtı. {sektor} karantinaya alındı. Tüm personel güvenli bölgelere ilerlesin.",
+    "defaults": {
+      "scp": "SCP yüz yetmiş üç",
+      "sektor": "Sektör üç"
+    }
+  },
+  {
+    "id": "shift_tr",
+    "name": "Vardiya Anonsu (TR)",
+    "language": "tr",
+    "pattern": "Tüm personelin dikkatine. {vardiya} başlamıştır. {departman} görev yerlerine dönsün.",
+    "defaults": {
+      "vardiya": "İkinci vardiya",
+      "departman": "Araştırma personeli"
+    }
+  },
+  {
+    "id": "power_tr",
+    "name": "Elektrik Kesintisi (TR)",
+    "language": "tr",
+    "pattern": "Ana güç sistemi devre dışı. {sektor} acil durum jeneratörleri çalıştırılıyor. {birim} konumunu korusun.",
+    "defaults": {
+      "sektor": "Sektör üç",
+      "birim": "Güvenlik personeli"
+    }
+  },
+  {
+    "id": "mtf_entry_en",
+    "name": "MTF / Unit Entry (EN)",
+    "language": "en",
+    "pattern": "Attention. Mobile Task Force unit {unit} has entered {zone}. All personnel maintain standard containment protocol.",
+    "defaults": {
+      "unit": "Alpha-1",
+      "zone": "Sector 3"
+    }
+  },
+  {
+    "id": "breach_en",
+    "name": "Containment Breach (EN)",
+    "language": "en",
+    "pattern": "Attention. {scp} has breached containment. {sector} is now under quarantine. All personnel proceed to the nearest secure area.",
+    "defaults": {
+      "scp": "SCP one seven three",
+      "sector": "Sector three"
+    }
+  }
+]

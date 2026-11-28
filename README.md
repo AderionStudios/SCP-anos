@@ -1,24 +1,24 @@
-# SCP Anons — PA System V6
+# SCP Anons — PA System V6 (Dinamik Şablonlu Anons Stüdyosu)
 
-Foundation / PA Lab V6: Çevrimdışı 24 WAV anons bankası ve yerel **Piper `.onnx` Canlı Anons Stüdyosu** içeren modüler web & Python uygulaması.
+Foundation / PA Lab V6: Gerçek tesis anons sistemleri gibi **dinamik şablonlu (pattern)** anons üretimi, **Piper ONNX** & **Kokoro-82M** canlı ses sentezi, A/B/C/D hoparlör DSP efektleri ve yerel **WAV kütüphanesi** içeren uygulama.
 
 ## Özellikler
 
-- **Hazır Anons Bankası:** Türkçe (Fahrettin) / English (Ryan) — 24 çevrimdışı WAV kaydı.
-- **Piper ONNX Canlı Stüdyosu:**
-  - Tarayıcıdan yeni `.onnx` + `.onnx.json` Piper ses modelleri yükleme (veya doğrudan `models/` klasörüne kopyalama).
-  - İstediğiniz özel anons metnini canlı sentezleyip WAV olarak dinleme ve indirme.
-- **PA Ses Profilleri (Hazır + Canlı DSP):**
-  - `A` (`dry`) — Hafif eşleştirme
-  - `B` (`pa`, önerilen) — Sinyalle uyumlu tesis hoparlörü
-  - `C` (`cassie`) — Koyu metalik tesis hoparlörü
-  - `D` (`emergency`) — Dar bant acil durum
-- **Giriş Sinyali:** `assets/audio/intro_chime.wav` ile 205 ms örtüşmeli otantik tesis anons sinyali.
+- **Dinamik Şablonlu Anons Oluşturucu:**
+  - `Dikkat, dikkat. {birim} personeli {bolge} bölgesine giriş sağlamıştır.` gibi şablonlarda yalnızca `{birim}` (`Alpha-1` → `Omega-1`) veya `{bolge}` (`Sektör 3` → `Sektör 4`) alanlarını değiştirip kopyala-yapıştır yapmadan yeni anons üretin.
+  - Kendi özel `{degisken}` şablonlarınızı oluşturun, kaydedin ve yönetin (`data/templates.json`).
+- **Çift TTS Motoru:**
+  - **Piper TTS (`.onnx` / `.pt` / `.ckpt`):** Türkçe (`tr_TR-fahrettin-medium`) ve İngilizce için yüksek hızlı çevrimdışı sentez.
+  - **Kokoro-82M (`.pt`):** `am_santa.pt`, `am_adam.pt` gibi ses vektörleriyle doğal İngilizce / çoklu dil sentezi (JSON gerekmez).
+- **PA Ses Profilleri & Giriş Sinyali:**
+  - `A` (`dry`), `B` (`pa`, önerilen), `C` (`cassie`), `D` (`emergency`) tesis hoparlörü DSP efektleri ve `assets/audio/intro_chime.wav` ile 205 ms örtüşmeli otantik giriş sinyali.
+- **Kayıtlı WAV Kütüphanesi (`assets/saved/`):**
+  - Üretilen anonsları tek tıkla kütüphaneye kaydedin, dışarıdan normal `.wav` yükleyin, dinleyin, indirin veya silin.
 
 ## Kurulum ve Çalıştırma (Python 3.11+)
 
 ```bash
-uv sync --python 3.11
+uv sync
 uv run scp-anons
 ```
 
@@ -27,28 +27,12 @@ Ardından tarayıcıda **http://127.0.0.1:8000** adresini açın.
 - Debug günlükleri için: `uv run scp-anons --debug`
 - Farklı port için: `uv run scp-anons --port 8080`
 
-## Yeni `.onnx` Ses Modeli Ekleme
-
-Piper TTS ses modellerini [rhasspy/piper-voices (Hugging Face)](https://huggingface.co/rhasspy/piper-voices) üzerinden indirebilirsiniz (ör. `tr_TR-fahrettin-medium.onnx` + `tr_TR-fahrettin-medium.onnx.json` veya `tr_TR-dfki-medium`).
-
-İki yöntemden birini kullanabilirsiniz:
-1. **Web Arayüzünden:** `PIPER ONNX CANLI ANONS STÜDYOSU` bölümündeki **Model Yükle / Dönüştür** formundan `.onnx` (veya Piper/VITS `.pt` / `.ckpt`) ile eşleşen `.onnx.json` / `.json` dosyasını seçip yükleyin.
-2. **Klasöre Kopyalayarak:** `.onnx` ve `.onnx.json` dosyalarını aynı adla `models/` klasörüne koyup sayfayı yenileyin.
-
-> **`.pt` / `.ckpt` Otomatik Dönüştürme (Piper/VITS) & Kokoro-82M:**
-> Tüm Piper dönüştürme (`torch`, `lightning`) ve **Kokoro-82M** (`kokoro`, `soundfile`) bağımlılıkları doğrudan `uv sync` ile kurulur.
-> Web arayüzünde **Ses Motoru → Kokoro-82M** seçip `.pt` ses dosyasını (ör. `am_santa.pt`) doğrudan yükleyebilirsiniz (JSON gerekmez). Çıktı otomatik olarak A/B/C/D tesis hoparlörü efektlerinden ve 205 ms giriş sinyalinden geçirilir. *(Not: Kokoro-82M İngilizce ve çoklu dilde çok doğaldır; Türkçe anonslar için Piper önerilir.)*
-
 ## Test ve QA
 
 ```bash
 uv run pytest --cov=src/scp_anons --cov-report=term-missing --cov-fail-under=90
 uv run python scripts/run_qa.py
 ```
-
-## Git LFS Notu
-
-`*.wav` ve `*.onnx` dosyaları `.gitattributes` ile Git LFS tarafından takip edilir. İlk kullanım öncesi yerel repoda `git lfs install` çalıştırın.
 
 ## Lisans
 

@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "scp-anons"
-version = "1.3.0"
-description = "SCP Foundation PA System V6 with local Piper ONNX & Kokoro-82M TTS studio."
+version = "2.0.0"
+description = "SCP Foundation PA System V6 — Dynamic Pattern PA Studio (Piper ONNX & Kokoro-82M)."
 readme = "README.md"
 license = "Apache-2.0"
 requires-python = ">=3.11"

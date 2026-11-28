@@ -1,12 +1,12 @@
 /**
- * Main UI controller for SCP Anons PA System V6 and Piper ONNX Studio.
+ * Main UI controller for SCP Anons PA System V6 — Dynamic Pattern PA & WAV Studio.
  * Enable debug logs via `?debug=true` in the URL or
  * `localStorage.setItem("scp_anons_debug", "true")`.
  */
 (function initAnonsApp(globalScope) {
   "use strict";
 
-  const { APP_CONFIG, ANNOUNCEMENT_TEXTS } = globalScope.SCP_ANONS_DATA;
+  const { APP_CONFIG } = globalScope.SCP_ANONS_DATA;
 
   /**
    * Check whether verbose debug logging is enabled.
@@ -54,49 +54,6 @@
   }
 
   /**
-   * Build the canonical audio track key from user selections.
-   * @param {string} lang
-   * @param {string} eventName
-   * @param {string} profile
-   * @returns {string}
-   */
-  function buildAudioKey(lang, eventName, profile) {
-    return `${lang}_${eventName}_${profile}`;
-  }
-
-  /**
-   * Build the relative URL for a WAV audio file.
-   * @param {string} audioKey
-   * @returns {string}
-   */
-  function buildAudioPath(audioKey) {
-    return `${APP_CONFIG.audioBasePath}/${audioKey}.wav`;
-  }
-
-  /**
-   * Build the suggested filename for WAV downloads.
-   * @param {string} audioKey
-   * @returns {string}
-   */
-  function buildDownloadName(audioKey) {
-    return `${APP_CONFIG.downloadPrefix}${audioKey}.wav`;
-  }
-
-  /**
-   * Retrieve the transcript text for a language and event pair.
-   * @param {string} lang
-   * @param {string} eventName
-   * @returns {string}
-   */
-  function getTranscriptText(lang, eventName) {
-    const langTexts = ANNOUNCEMENT_TEXTS[lang];
-    if (!langTexts || !langTexts[eventName]) {
-      return "";
-    }
-    return langTexts[eventName];
-  }
-
-  /**
    * Display or clear a status error message in the UI.
    * @param {HTMLElement} statusEl
    * @param {string} message
@@ -107,109 +64,177 @@
   }
 
   /**
-   * Update an audio element source and optionally start playback.
-   * @param {HTMLAudioElement} audioEl
-   * @param {string} audioPath
-   * @param {boolean} shouldPlay
-   * @param {HTMLElement} statusEl
+   * Substitute {placeholder} tokens in a template string.
+   * @param {string} pattern
+   * @param {Record<string, string>} values
+   * @returns {string}
    */
-  function updateAudioSource(audioEl, audioPath, shouldPlay, statusEl) {
-    audioEl.pause();
-    audioEl.src = audioPath;
-    setStatusMessage(statusEl, "");
+  function renderPatternText(pattern, values) {
+    return pattern.replace(/\{([A-Za-z0-9_]+)\}/g, (_match, key) => {
+      return values[key] !== undefined ? values[key] : `{${key}}`;
+    });
+  }
 
-    if (!shouldPlay) {
+  /**
+   * Render dynamic input fields for the currently selected announcement template.
+   * @param {Record<string, HTMLElement>} ui
+   * @param {Record<string, any>} state
+   */
+  function renderTemplateSlots(ui, state) {
+    const selectedId = ui.templateSelect.value;
+    const template = state.templates.find((item) => item.id === selectedId);
+    ui.slotFields.innerHTML = "";
+
+    if (!template) {
       return;
     }
 
-    const playPromise = audioEl.play();
-    if (playPromise && typeof playPromise.catch === "function") {
-      playPromise.catch((error) => {
-        logDebug("Audio playback was blocked or failed", {
-          audioPath,
-          error: String(error),
-        });
+    const slotValues = { ...(template.defaults || {}) };
+    const syncPreview = () => {
+      ui.text.value = renderPatternText(template.pattern, slotValues);
+    };
+
+    for (const key of template.placeholders || []) {
+      const wrapper = document.createElement("div");
+      wrapper.className = "field-group";
+
+      const label = document.createElement("label");
+      label.setAttribute("for", `slot-${key}`);
+      label.textContent = key.toUpperCase();
+
+      const input = document.createElement("input");
+      input.id = `slot-${key}`;
+      input.type = "text";
+      input.value = slotValues[key] || "";
+      input.placeholder = `{${key}}`;
+      input.addEventListener("input", () => {
+        slotValues[key] = input.value;
+        syncPreview();
       });
+
+      wrapper.appendChild(label);
+      wrapper.appendChild(input);
+      ui.slotFields.appendChild(wrapper);
     }
+
+    syncPreview();
+    logDebug("Rendered template slots", { id: template.id, slots: template.placeholders });
   }
 
   /**
-   * Update a WAV download link's attributes.
-   * @param {HTMLAnchorElement} linkEl
-   * @param {string} audioPath
-   * @param {string} filename
+   * Populate the template dropdown from server data.
+   * @param {Record<string, HTMLElement>} ui
+   * @param {Record<string, any>} state
    */
-  function updateDownloadLink(linkEl, audioPath, filename) {
-    linkEl.href = audioPath;
-    linkEl.download = filename;
-    linkEl.hidden = false;
+  function renderTemplateSelect(ui, state) {
+    const previous = ui.templateSelect.value;
+    ui.templateSelect.innerHTML = "";
+
+    for (const item of state.templates) {
+      const option = document.createElement("option");
+      option.value = item.id;
+      option.textContent = item.name;
+      ui.templateSelect.appendChild(option);
+    }
+
+    if (previous && state.templates.some((item) => item.id === previous)) {
+      ui.templateSelect.value = previous;
+    }
+    renderTemplateSlots(ui, state);
   }
 
   /**
-   * Update the displayed announcement transcript.
-   * @param {HTMLElement} msgEl
-   * @param {string} text
+   * Fetch all announcement templates from the API.
+   * @param {Record<string, HTMLElement>} ui
+   * @param {Record<string, any>} state
    */
-  function updateTranscript(msgEl, text) {
-    msgEl.textContent = text;
+  async function refreshTemplates(ui, state) {
+    const response = await fetch(`${APP_CONFIG.apiBase}/templates`);
+    if (!response.ok) {
+      throw new Error(`Şablonlar alınamadı (HTTP ${response.status})`);
+    }
+    const payload = await response.json();
+    state.templates = payload.templates || [];
+    renderTemplateSelect(ui, state);
   }
 
   /**
-   * Toggle between the dry reference profile and the last selected effect profile.
-   * @param {HTMLSelectElement} profileEl
-   * @param {{ lastEffectProfile: string }} state
+   * Save a new custom template with {placeholder} tokens.
+   * @param {Record<string, HTMLElement>} ui
+   * @param {Record<string, any>} state
    */
-  function toggleCompareProfile(profileEl, state) {
-    if (profileEl.value === APP_CONFIG.dryProfile) {
-      profileEl.value = state.lastEffectProfile;
+  async function handleSaveTemplate(ui, state) {
+    const name = ui.tplName.value.trim();
+    const pattern = ui.tplPattern.value.trim();
+    if (!name || !pattern) {
+      setStatusMessage(ui.status, "Şablon adı ve metni boş olamaz.");
       return;
     }
-    profileEl.value = APP_CONFIG.dryProfile;
-  }
 
-  /**
-   * Synchronize preset audio playback, download link, and transcript.
-   * @param {Record<string, HTMLElement>} elements
-   * @param {{ lastEffectProfile: string }} state
-   * @param {boolean} shouldPlay
-   */
-  function syncPresetView(elements, state, shouldPlay) {
-    const lang = elements.lang.value;
-    const eventName = elements.event.value;
-    const profile = elements.profile.value;
-    const audioKey = buildAudioKey(lang, eventName, profile);
-    const audioPath = buildAudioPath(audioKey);
-
-    if (profile !== APP_CONFIG.dryProfile) {
-      state.lastEffectProfile = profile;
+    ui.tplSaveBtn.disabled = true;
+    setStatusMessage(ui.status, "");
+    try {
+      const response = await fetch(`${APP_CONFIG.apiBase}/templates`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, pattern, language: "tr", defaults: {} }),
+      });
+      const payload = await response.json();
+      if (!response.ok) {
+        throw new Error(payload.detail || "Şablon kaydedilemedi.");
+      }
+      await refreshTemplates(ui, state);
+      if (payload.template && payload.template.id) {
+        ui.templateSelect.value = payload.template.id;
+        renderTemplateSlots(ui, state);
+      }
+      ui.templateForm.reset();
+    } catch (error) {
+      setStatusMessage(ui.status, String(error.message || error));
+    } finally {
+      ui.tplSaveBtn.disabled = false;
     }
-
-    updateAudioSource(elements.audio, audioPath, shouldPlay, elements.status);
-    updateDownloadLink(elements.save, audioPath, buildDownloadName(audioKey));
-    updateTranscript(elements.msg, getTranscriptText(lang, eventName));
-    logDebug("Preset view synchronized", { audioKey, audioPath, shouldPlay });
   }
 
   /**
-   * Populate the model dropdown from cached server metadata for active engine.
-   * @param {Record<string, HTMLElement>} studio
-   * @param {{ piperModels: Array, kokoroVoices: Array }} state
+   * Delete the currently selected template.
+   * @param {Record<string, HTMLElement>} ui
+   * @param {Record<string, any>} state
    */
-  function renderModelOptions(studio, state) {
-    const engine = studio.engine.value;
-    const isKokoro = engine === "kokoro";
-    studio.uploadForm.hidden = isKokoro;
-    studio.kokoroUploadForm.hidden = !isKokoro;
+  async function handleDeleteTemplate(ui, state) {
+    const selectedId = ui.templateSelect.value;
+    if (!selectedId) {
+      return;
+    }
+    const response = await fetch(`${APP_CONFIG.apiBase}/templates/${selectedId}`, {
+      method: "DELETE",
+    });
+    if (!response.ok) {
+      setStatusMessage(ui.status, "Şablon silinemedi.");
+      return;
+    }
+    await refreshTemplates(ui, state);
+  }
+
+  /**
+   * Populate the model dropdown for the active TTS engine.
+   * @param {Record<string, HTMLElement>} ui
+   * @param {Record<string, any>} state
+   */
+  function renderModelOptions(ui, state) {
+    const isKokoro = ui.engine.value === "kokoro";
+    ui.uploadForm.hidden = isKokoro;
+    ui.kokoroUploadForm.hidden = !isKokoro;
 
     const items = isKokoro ? state.kokoroVoices : state.piperModels;
-    studio.model.innerHTML = "";
+    ui.model.innerHTML = "";
     if (items.length === 0) {
       const emptyOpt = document.createElement("option");
       emptyOpt.value = "";
       emptyOpt.textContent = isKokoro
-        ? "Yüklü Kokoro .pt sesi yok — yukarıdan yükleyin"
-        : "Yüklü Piper .onnx modeli yok — yukarıdan yükleyin";
-      studio.model.appendChild(emptyOpt);
+        ? "Yüklü Kokoro .pt sesi yok — aşağıdan yükleyin"
+        : "Yüklü Piper .onnx modeli yok — aşağıdan yükleyin";
+      ui.model.appendChild(emptyOpt);
       return;
     }
 
@@ -218,16 +243,16 @@
       option.value = item.id;
       const tag = isKokoro ? `lang:${item.lang_code}` : item.language;
       option.textContent = `${item.name} (${tag})`;
-      studio.model.appendChild(option);
+      ui.model.appendChild(option);
     }
   }
 
   /**
-   * Fetch installed Piper and Kokoro voices from the local API.
-   * @param {Record<string, HTMLElement>} studio
-   * @param {{ piperModels: Array, kokoroVoices: Array }} state
+   * Fetch installed Piper and Kokoro voice models.
+   * @param {Record<string, HTMLElement>} ui
+   * @param {Record<string, any>} state
    */
-  async function refreshModels(studio, state) {
+  async function refreshModels(ui, state) {
     const response = await fetch(`${APP_CONFIG.apiBase}/models`);
     if (!response.ok) {
       throw new Error(`Model listesi alınamadı (HTTP ${response.status})`);
@@ -235,37 +260,130 @@
     const payload = await response.json();
     state.piperModels = payload.models || [];
     state.kokoroVoices = payload.kokoro_voices || [];
-    renderModelOptions(studio, state);
-    setStatusMessage(studio.status, "");
+    renderModelOptions(ui, state);
   }
 
   /**
-   * Upload a new Piper .onnx/.pt/.ckpt and config pair to the local server.
-   * @param {Record<string, HTMLElement>} studio
-   * @param {{ piperModels: Array, kokoroVoices: Array }} state
+   * Render the saved and uploaded WAV library list.
+   * @param {Record<string, HTMLElement>} ui
+   * @param {Array<{ id: string, name: string, duration_seconds: number }>} items
    */
-  async function handleModelUpload(studio, state) {
-    const onnxInput = studio.onnxFile;
-    const configInput = studio.configFile;
-    if (!onnxInput.files[0] || !configInput.files[0]) {
-      setStatusMessage(
-        studio.status,
-        "Lütfen hem model (.onnx/.pt/.ckpt) hem yapılandırma (.json) seçin."
-      );
+  function renderLibraryList(ui, items) {
+    ui.libraryList.innerHTML = "";
+    if (items.length === 0) {
+      const empty = document.createElement("li");
+      empty.className = "library-meta";
+      empty.textContent = "Henüz kayıtlı veya yüklenmiş WAV anons yok.";
+      ui.libraryList.appendChild(empty);
       return;
     }
 
-    const selectedName = onnxInput.files[0].name.toLowerCase();
-    const needsConvert = selectedName.endsWith(".pt") || selectedName.endsWith(".ckpt");
-    const formData = new FormData();
-    formData.append("onnx_file", onnxInput.files[0]);
-    formData.append("config_file", configInput.files[0]);
+    for (const item of items) {
+      const li = document.createElement("li");
+      li.className = "library-item";
 
-    studio.uploadBtn.disabled = true;
-    setStatusMessage(
-      studio.status,
-      needsConvert ? "Checkpoint .onnx formatına dönüştürülüyor..." : ""
-    );
+      const header = document.createElement("div");
+      header.className = "library-header";
+
+      const title = document.createElement("strong");
+      title.textContent = `${item.name} (${item.duration_seconds}s)`;
+
+      const actions = document.createElement("div");
+      actions.className = "actions";
+
+      const downloadLink = document.createElement("a");
+      downloadLink.className = "action-link";
+      downloadLink.href = `${APP_CONFIG.apiBase}/library/${item.id}`;
+      downloadLink.download = `${item.id}.wav`;
+      downloadLink.textContent = "İndir";
+
+      const delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = "btn-danger";
+      delBtn.textContent = "Sil";
+      delBtn.addEventListener("click", async () => {
+        await fetch(`${APP_CONFIG.apiBase}/library/${item.id}`, { method: "DELETE" });
+        await refreshLibrary(ui);
+      });
+
+      actions.appendChild(downloadLink);
+      actions.appendChild(delBtn);
+      header.appendChild(title);
+      header.appendChild(actions);
+
+      const audio = document.createElement("audio");
+      audio.controls = true;
+      audio.preload = "none";
+      audio.src = `${APP_CONFIG.apiBase}/library/${item.id}`;
+
+      li.appendChild(header);
+      li.appendChild(audio);
+      ui.libraryList.appendChild(li);
+    }
+  }
+
+  /**
+   * Fetch saved WAV announcements from the API.
+   * @param {Record<string, HTMLElement>} ui
+   */
+  async function refreshLibrary(ui) {
+    const response = await fetch(`${APP_CONFIG.apiBase}/library`);
+    if (!response.ok) {
+      throw new Error(`WAV kütüphanesi alınamadı (HTTP ${response.status})`);
+    }
+    const payload = await response.json();
+    renderLibraryList(ui, payload.items || []);
+  }
+
+  /**
+   * Upload a standard .wav file directly to the library.
+   * @param {Record<string, HTMLElement>} ui
+   */
+  async function handleLibraryUpload(ui) {
+    const file = ui.libraryWavFile.files[0];
+    if (!file) {
+      setStatusMessage(ui.libraryStatus, "Lütfen bir .wav dosyası seçin.");
+      return;
+    }
+
+    const formData = new FormData();
+    formData.append("wav_file", file);
+    ui.libraryUploadBtn.disabled = true;
+    setStatusMessage(ui.libraryStatus, "");
+    try {
+      const response = await fetch(`${APP_CONFIG.apiBase}/library/upload`, {
+        method: "POST",
+        body: formData,
+      });
+      const payload = await response.json();
+      if (!response.ok) {
+        throw new Error(payload.detail || "WAV yüklenemedi.");
+      }
+      ui.libraryUploadForm.reset();
+      await refreshLibrary(ui);
+    } catch (error) {
+      setStatusMessage(ui.libraryStatus, String(error.message || error));
+    } finally {
+      ui.libraryUploadBtn.disabled = false;
+    }
+  }
+
+  /**
+   * Upload a Piper model (.onnx/.pt/.ckpt) and JSON config.
+   * @param {Record<string, HTMLElement>} ui
+   * @param {Record<string, any>} state
+   */
+  async function handlePiperUpload(ui, state) {
+    if (!ui.onnxFile.files[0] || !ui.configFile.files[0]) {
+      setStatusMessage(ui.status, "Hem model hem JSON yapılandırması seçin.");
+      return;
+    }
+    const formData = new FormData();
+    formData.append("onnx_file", ui.onnxFile.files[0]);
+    formData.append("config_file", ui.configFile.files[0]);
+
+    ui.uploadBtn.disabled = true;
+    setStatusMessage(ui.status, "");
     try {
       const response = await fetch(`${APP_CONFIG.apiBase}/models/upload`, {
         method: "POST",
@@ -275,36 +393,33 @@
       if (!response.ok) {
         throw new Error(payload.detail || "Model yüklenemedi.");
       }
-      await refreshModels(studio, state);
+      await refreshModels(ui, state);
       if (payload.model && payload.model.id) {
-        studio.model.value = payload.model.id;
+        ui.model.value = payload.model.id;
       }
-      studio.uploadForm.reset();
-      logDebug("Uploaded Piper model", payload);
+      ui.uploadForm.reset();
     } catch (error) {
-      setStatusMessage(studio.status, String(error.message || error));
+      setStatusMessage(ui.status, String(error.message || error));
     } finally {
-      studio.uploadBtn.disabled = false;
+      ui.uploadBtn.disabled = false;
     }
   }
 
   /**
-   * Upload a Kokoro-82M .pt voice embedding to the local server.
-   * @param {Record<string, HTMLElement>} studio
-   * @param {{ piperModels: Array, kokoroVoices: Array }} state
+   * Upload a Kokoro-82M .pt voice embedding.
+   * @param {Record<string, HTMLElement>} ui
+   * @param {Record<string, any>} state
    */
-  async function handleKokoroUpload(studio, state) {
-    const ptInput = studio.kokoroFile;
-    if (!ptInput.files[0]) {
-      setStatusMessage(studio.status, "Lütfen bir Kokoro .pt ses dosyası seçin.");
+  async function handleKokoroUpload(ui, state) {
+    if (!ui.kokoroFile.files[0]) {
+      setStatusMessage(ui.status, "Lütfen bir Kokoro .pt dosyası seçin.");
       return;
     }
-
     const formData = new FormData();
-    formData.append("pt_file", ptInput.files[0]);
+    formData.append("pt_file", ui.kokoroFile.files[0]);
 
-    studio.kokoroUploadBtn.disabled = true;
-    setStatusMessage(studio.status, "");
+    ui.kokoroUploadBtn.disabled = true;
+    setStatusMessage(ui.status, "");
     try {
       const response = await fetch(`${APP_CONFIG.apiBase}/kokoro/upload`, {
         method: "POST",
@@ -314,42 +429,42 @@
       if (!response.ok) {
         throw new Error(payload.detail || "Kokoro sesi yüklenemedi.");
       }
-      await refreshModels(studio, state);
+      await refreshModels(ui, state);
       if (payload.voice && payload.voice.id) {
-        studio.model.value = payload.voice.id;
+        ui.model.value = payload.voice.id;
       }
-      studio.kokoroUploadForm.reset();
-      logDebug("Uploaded Kokoro voice", payload);
+      ui.kokoroUploadForm.reset();
     } catch (error) {
-      setStatusMessage(studio.status, String(error.message || error));
+      setStatusMessage(ui.status, String(error.message || error));
     } finally {
-      studio.kokoroUploadBtn.disabled = false;
+      ui.kokoroUploadBtn.disabled = false;
     }
   }
 
   /**
-   * Request live TTS synthesis with PA DSP effects from the local server.
-   * @param {Record<string, HTMLElement>} studio
-   * @param {{ studioUrl: string | null }} state
+   * Synthesize the rendered announcement with PA DSP effects and optional save.
+   * @param {Record<string, HTMLElement>} ui
+   * @param {Record<string, any>} state
    */
-  async function handleSynthesize(studio, state) {
-    const engine = studio.engine.value;
-    const modelId = studio.model.value;
-    const text = studio.text.value.trim();
-    const profile = studio.profile.value;
-    const includeChime = studio.chime.checked;
+  async function handleSynthesize(ui, state) {
+    const engine = ui.engine.value;
+    const modelId = ui.model.value;
+    const text = ui.text.value.trim();
+    const profile = ui.profile.value;
+    const includeChime = ui.chime.checked;
+    const saveName = ui.saveName.value.trim() || null;
 
     if (!modelId) {
-      setStatusMessage(studio.status, "Önce bir ses modeli yükleyin.");
+      setStatusMessage(ui.status, "Önce bir ses modeli yükleyin.");
       return;
     }
     if (!text) {
-      setStatusMessage(studio.status, "Lütfen anons metnini yazın.");
+      setStatusMessage(ui.status, "Anons metni boş olamaz.");
       return;
     }
 
-    studio.generateBtn.disabled = true;
-    setStatusMessage(studio.status, "");
+    ui.generateBtn.disabled = true;
+    setStatusMessage(ui.status, "");
     try {
       const response = await fetch(`${APP_CONFIG.apiBase}/synthesize`, {
         method: "POST",
@@ -360,6 +475,7 @@
           text,
           profile,
           include_chime: includeChime,
+          save_name: saveName,
         }),
       });
       if (!response.ok) {
@@ -372,71 +488,75 @@
         URL.revokeObjectURL(state.studioUrl);
       }
       state.studioUrl = URL.createObjectURL(wavBlob);
-      const filename = `V6_${engine}_${modelId}_${profile}.wav`;
-      updateAudioSource(studio.audio, state.studioUrl, true, studio.status);
-      updateDownloadLink(studio.save, state.studioUrl, filename);
-      logDebug("Synthesized announcement", { engine, modelId, profile, includeChime });
+      ui.audio.pause();
+      ui.audio.src = state.studioUrl;
+      ui.audio.play().catch(() => {});
+
+      ui.saveLink.href = state.studioUrl;
+      ui.saveLink.download = `${saveName || `V6_${engine}_${modelId}_${profile}`}.wav`;
+      ui.saveLink.hidden = false;
+
+      if (saveName) {
+        ui.saveName.value = "";
+        await refreshLibrary(ui);
+      }
     } catch (error) {
-      setStatusMessage(studio.status, String(error.message || error));
+      setStatusMessage(ui.status, String(error.message || error));
     } finally {
-      studio.generateBtn.disabled = false;
+      ui.generateBtn.disabled = false;
     }
   }
 
   /**
-   * Probe the local Python API and enable or disable the Studio panel.
-   * @param {Record<string, HTMLElement>} studio
-   * @param {{ piperModels: Array, kokoroVoices: Array }} state
+   * Connect to the local FastAPI server and hydrate templates, models, and library.
+   * @param {Record<string, HTMLElement>} ui
+   * @param {Record<string, any>} state
    */
-  async function connectStudioBackend(studio, state) {
-    if (globalScope.location.protocol === "file:") {
-      studio.hint.textContent =
-        "Canlı stüdyo için yerel sunucuyu başlatın: uv run scp-anons";
-      studio.uploadBtn.disabled = true;
-      studio.kokoroUploadBtn.disabled = true;
-      studio.generateBtn.disabled = true;
-      return;
-    }
-
+  async function connectBackend(ui, state) {
     try {
       const response = await fetch(`${APP_CONFIG.apiBase}/health`);
       if (!response.ok) {
-        throw new Error("API offline");
+        throw new Error("Offline");
       }
       const health = await response.json();
-      const kokoroNote = health.kokoro_available
-        ? "Kokoro-82M hazır."
-        : "Kokoro-82M için: uv sync";
-      studio.hint.textContent = `Yerel TTS sunucusu aktif · Piper hazır · ${kokoroNote}`;
-      studio.hint.classList.add("online");
-      await refreshModels(studio, state);
+      const kokoroNote = health.kokoro_available ? "Kokoro-82M hazır" : "Kokoro yok";
+      ui.hint.textContent = `Sunucu aktif (v${health.version}) · Piper hazır · ${kokoroNote}`;
+      ui.hint.classList.add("online");
+
+      await Promise.all([
+        refreshTemplates(ui, state),
+        refreshModels(ui, state),
+        refreshLibrary(ui),
+      ]);
     } catch (_error) {
-      studio.hint.textContent =
+      ui.hint.textContent =
         "Yerel sunucuya ulaşılamadı. Başlatmak için: uv run scp-anons";
-      studio.uploadBtn.disabled = true;
-      studio.kokoroUploadBtn.disabled = true;
-      studio.generateBtn.disabled = true;
     }
   }
 
   /**
-   * Wire up preset player and TTS studio controls.
+   * Wire up DOM listeners and bootstrap the studio.
    */
   function initApp() {
-    const presetElements = {
-      lang: getRequiredElement("lang"),
-      event: getRequiredElement("event"),
-      profile: getRequiredElement("profile"),
-      msg: getRequiredElement("msg"),
-      status: getRequiredElement("status"),
-      audio: getRequiredElement("audio"),
-      compare: getRequiredElement("compare"),
-      save: getRequiredElement("save"),
-    };
-
-    const studioElements = {
+    const ui = {
       hint: getRequiredElement("studio-hint"),
+      templateSelect: getRequiredElement("template-select"),
+      templateDeleteBtn: getRequiredElement("template-delete-btn"),
+      slotFields: getRequiredElement("slot-fields"),
+      templateForm: getRequiredElement("template-form"),
+      tplName: getRequiredElement("tpl-name"),
+      tplPattern: getRequiredElement("tpl-pattern"),
+      tplSaveBtn: getRequiredElement("tpl-save-btn"),
       engine: getRequiredElement("studio-engine"),
+      model: getRequiredElement("studio-model"),
+      profile: getRequiredElement("studio-profile"),
+      saveName: getRequiredElement("studio-save-name"),
+      text: getRequiredElement("studio-text"),
+      chime: getRequiredElement("studio-chime"),
+      status: getRequiredElement("studio-status"),
+      audio: getRequiredElement("studio-audio"),
+      generateBtn: getRequiredElement("studio-generate"),
+      saveLink: getRequiredElement("studio-save"),
       uploadForm: getRequiredElement("upload-form"),
       onnxFile: getRequiredElement("onnx-file"),
       configFile: getRequiredElement("config-file"),
@@ -444,68 +564,45 @@
       kokoroUploadForm: getRequiredElement("kokoro-upload-form"),
       kokoroFile: getRequiredElement("kokoro-file"),
       kokoroUploadBtn: getRequiredElement("kokoro-upload-btn"),
-      model: getRequiredElement("studio-model"),
-      profile: getRequiredElement("studio-profile"),
-      text: getRequiredElement("studio-text"),
-      chime: getRequiredElement("studio-chime"),
-      status: getRequiredElement("studio-status"),
-      audio: getRequiredElement("studio-audio"),
-      generateBtn: getRequiredElement("studio-generate"),
-      save: getRequiredElement("studio-save"),
+      libraryUploadForm: getRequiredElement("library-upload-form"),
+      libraryWavFile: getRequiredElement("library-wav-file"),
+      libraryUploadBtn: getRequiredElement("library-upload-btn"),
+      libraryStatus: getRequiredElement("library-status"),
+      libraryList: getRequiredElement("library-list"),
     };
 
     const state = {
-      lastEffectProfile: APP_CONFIG.defaultEffectProfile,
-      studioUrl: null,
+      templates: [],
       piperModels: [],
       kokoroVoices: [],
+      studioUrl: null,
     };
 
-    for (const selectEl of [
-      presetElements.lang,
-      presetElements.event,
-      presetElements.profile,
-    ]) {
-      selectEl.addEventListener("change", () =>
-        syncPresetView(presetElements, state, false)
-      );
-    }
-
-    presetElements.compare.addEventListener("click", () => {
-      toggleCompareProfile(presetElements.profile, state);
-      syncPresetView(presetElements, state, true);
-    });
-
-    presetElements.audio.addEventListener("error", () => {
-      const failedSrc = presetElements.audio.getAttribute("src") || "";
-      setStatusMessage(
-        presetElements.status,
-        `Ses dosyası yüklenemedi: ${failedSrc}`
-      );
-      logDebug("Audio element reported an error", { failedSrc });
-    });
-
-    studioElements.engine.addEventListener("change", () => {
-      renderModelOptions(studioElements, state);
-      setStatusMessage(studioElements.status, "");
-    });
-
-    studioElements.uploadForm.addEventListener("submit", (event) => {
+    ui.templateSelect.addEventListener("change", () => renderTemplateSlots(ui, state));
+    ui.templateDeleteBtn.addEventListener("click", () => handleDeleteTemplate(ui, state));
+    ui.templateForm.addEventListener("submit", (event) => {
       event.preventDefault();
-      handleModelUpload(studioElements, state);
+      handleSaveTemplate(ui, state);
     });
-
-    studioElements.kokoroUploadForm.addEventListener("submit", (event) => {
+    ui.engine.addEventListener("change", () => {
+      renderModelOptions(ui, state);
+      setStatusMessage(ui.status, "");
+    });
+    ui.uploadForm.addEventListener("submit", (event) => {
       event.preventDefault();
-      handleKokoroUpload(studioElements, state);
+      handlePiperUpload(ui, state);
     });
-
-    studioElements.generateBtn.addEventListener("click", () => {
-      handleSynthesize(studioElements, state);
+    ui.kokoroUploadForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+      handleKokoroUpload(ui, state);
     });
+    ui.libraryUploadForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+      handleLibraryUpload(ui);
+    });
+    ui.generateBtn.addEventListener("click", () => handleSynthesize(ui, state));
 
-    syncPresetView(presetElements, state, false);
-    connectStudioBackend(studioElements, state);
+    connectBackend(ui, state);
   }
 
   if (document.readyState === "loading") {

@@ -20,10 +20,20 @@ class AppPaths:
     audio_dir: Path
     chime_path: Path
     kokoro_dir: Path | None = None
+    templates_path: Path | None = None
+    saved_dir: Path | None = None
 
     def resolved_kokoro_dir(self) -> Path:
         """Return the Kokoro voice directory, defaulting to models/kokoro."""
         return self.kokoro_dir or (self.models_dir / "kokoro")
+
+    def resolved_templates_path(self) -> Path:
+        """Return the templates JSON path, defaulting to data/templates.json."""
+        return self.templates_path or (self.project_root / "data" / "templates.json")
+
+    def resolved_saved_dir(self) -> Path:
+        """Return the saved WAV library directory, defaulting to assets/saved."""
+        return self.saved_dir or (self.project_root / "assets" / "saved")
 
 
 @dataclass(frozen=True)
@@ -47,6 +57,8 @@ def get_default_paths(project_root: Path | None = None) -> AppPaths:
         audio_dir=audio_dir,
         chime_path=audio_dir / "intro_chime.wav",
         kokoro_dir=models_dir / "kokoro",
+        templates_path=root / "data" / "templates.json",
+        saved_dir=root / "assets" / "saved",
     )
 
 
