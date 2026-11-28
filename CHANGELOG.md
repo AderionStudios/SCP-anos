@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.0] - 2026-11-28
+
+### Added
+- **Kokoro-82M** `.pt` ses vektörü (ör. `am_santa.pt`, `am_adam.pt`) desteği (`src/scp_anons/kokoro_tts.py`), `POST /api/kokoro/upload` ve `engine: "kokoro"` ile mevcut A/B/C/D PA efektleri + 205 ms giriş sinyali uyumluluğu.
+- Web arayüzüne **Ses Motoru** seçici (`Piper TTS` / `Kokoro-82M`) ve JSON gerektirmeyen Kokoro `.pt` yükleme formu.
+- `pyproject.toml` içine isteğe bağlı `kokoro` ekstra grubu (`uv sync --extra kokoro`).
+
+### Fixed
+- Piper `.onnx.json` yüklemelerinde `num_symbols` anahtarı doğrulanarak geçersiz yapılandırmalarda `500` yerine açıklayıcı `400` hatası dönmesi sağlandı.
+
 ## [1.2.0] - 2026-11-28
 
 ### Added

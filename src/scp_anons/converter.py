@@ -37,8 +37,8 @@ def convert_checkpoint_to_onnx(
     """Convert a Piper/VITS .pt or .ckpt checkpoint into an .onnx model file."""
     if not is_conversion_available():
         raise ConversionError(
-            "Otomatik .pt/.ckpt dönüştürme için isteğe bağlı PyTorch bağımlılıkları "
-            "kurulu değil. Kurmak için: uv sync --extra convert"
+            "Otomatik .pt/.ckpt dönüştürme için PyTorch bağımlılıkları "
+            "kurulu değil. Kurmak için: uv sync"
         )
 
     command = [

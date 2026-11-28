@@ -50,7 +50,7 @@ def test_convert_checkpoint_requires_optional_deps(
 ) -> None:
     """Missing torch/lightning must raise ConversionError with install hint."""
     monkeypatch.setattr(converter_module, "is_conversion_available", lambda: False)
-    with pytest.raises(ConversionError, match="uv sync --extra convert"):
+    with pytest.raises(ConversionError, match="uv sync"):
         convert_checkpoint_to_onnx(tmp_path / "a.ckpt", tmp_path / "a.onnx")
 
 

@@ -19,7 +19,11 @@ from scp_anons.models import (
 )
 
 SAMPLE_CONFIG = json.dumps(
-    {"language": {"code": "tr_TR"}, "audio": {"sample_rate": 22050}}
+    {
+        "num_symbols": 256,
+        "language": {"code": "tr_TR"},
+        "audio": {"sample_rate": 22050},
+    }
 ).encode("utf-8")
 
 

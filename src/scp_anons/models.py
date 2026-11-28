@@ -130,13 +130,18 @@ def resolve_voice_model(models_dir: Path, model_id: str) -> VoiceModel:
 
 
 def validate_config_json(config_bytes: bytes) -> None:
-    """Verify that uploaded config bytes contain a valid JSON object."""
+    """Verify that uploaded config bytes contain a valid Piper JSON object."""
     try:
         parsed_config = json.loads(config_bytes.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise ValueError(f"Invalid .onnx.json file: {exc}") from exc
     if not isinstance(parsed_config, dict):
         raise ValueError("Config JSON root must be an object")
+    if "num_symbols" not in parsed_config:
+        raise ValueError(
+            "Geçersiz Piper yapılandırması ('num_symbols' eksik). "
+            "Kokoro .pt sesleri için Kokoro yükleyicisini kullanın."
+        )
 
 
 def save_uploaded_model(

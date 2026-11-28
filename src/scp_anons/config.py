@@ -19,6 +19,11 @@ class AppPaths:
     models_dir: Path
     audio_dir: Path
     chime_path: Path
+    kokoro_dir: Path | None = None
+
+    def resolved_kokoro_dir(self) -> Path:
+        """Return the Kokoro voice directory, defaulting to models/kokoro."""
+        return self.kokoro_dir or (self.models_dir / "kokoro")
 
 
 @dataclass(frozen=True)
@@ -35,11 +40,13 @@ def get_default_paths(project_root: Path | None = None) -> AppPaths:
     """Resolve standard project directories from the repository root."""
     root = project_root or Path(__file__).resolve().parent.parent.parent
     audio_dir = root / "assets" / "audio"
+    models_dir = root / "models"
     return AppPaths(
         project_root=root,
-        models_dir=root / "models",
+        models_dir=models_dir,
         audio_dir=audio_dir,
         chime_path=audio_dir / "intro_chime.wav",
+        kokoro_dir=models_dir / "kokoro",
     )
 
 

@@ -35,10 +35,9 @@ Piper TTS ses modellerini [rhasspy/piper-voices (Hugging Face)](https://huggingf
 1. **Web Arayüzünden:** `PIPER ONNX CANLI ANONS STÜDYOSU` bölümündeki **Model Yükle / Dönüştür** formundan `.onnx` (veya Piper/VITS `.pt` / `.ckpt`) ile eşleşen `.onnx.json` / `.json` dosyasını seçip yükleyin.
 2. **Klasöre Kopyalayarak:** `.onnx` ve `.onnx.json` dosyalarını aynı adla `models/` klasörüne koyup sayfayı yenileyin.
 
-> **`.pt` / `.ckpt` Otomatik Dönüştürme:** Yüklediğiniz dosya `.pt` veya `.ckpt` (Piper/VITS checkpoint) ise sunucu otomatik olarak `.onnx` formatına çevirir. Bu özelliği etkinleştirmek için isteğe bağlı PyTorch bağımlılıklarını bir kez kurun:
-> ```bash
-> uv sync --extra convert
-> ```
+> **`.pt` / `.ckpt` Otomatik Dönüştürme (Piper/VITS) & Kokoro-82M:**
+> Tüm Piper dönüştürme (`torch`, `lightning`) ve **Kokoro-82M** (`kokoro`, `soundfile`) bağımlılıkları doğrudan `uv sync` ile kurulur.
+> Web arayüzünde **Ses Motoru → Kokoro-82M** seçip `.pt` ses dosyasını (ör. `am_santa.pt`) doğrudan yükleyebilirsiniz (JSON gerekmez). Çıktı otomatik olarak A/B/C/D tesis hoparlörü efektlerinden ve 205 ms giriş sinyalinden geçirilir. *(Not: Kokoro-82M İngilizce ve çoklu dilde çok doğaldır; Türkçe anonslar için Piper önerilir.)*
 
 ## Test ve QA
 

@@ -4,24 +4,22 @@ build-backend = "hatchling.build"
 
 [project]
 name = "scp-anons"
-version = "1.2.0"
-description = "SCP Foundation PA System V6 with local Piper ONNX TTS studio and PA DSP profiles."
+version = "1.3.0"
+description = "SCP Foundation PA System V6 with local Piper ONNX & Kokoro-82M TTS studio."
 readme = "README.md"
 license = "Apache-2.0"
 requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.115.0",
+    "kokoro>=0.9.4",
+    "lightning>=2.2.0",
     "numpy>=1.26.0",
     "piper-tts>=1.2.0",
     "python-multipart>=0.0.12",
     "scipy>=1.13.0",
-    "uvicorn>=0.32.0",
-]
-
-[project.optional-dependencies]
-convert = [
-    "lightning>=2.2.0",
+    "soundfile>=0.12.1",
     "torch>=2.2.0",
+    "uvicorn>=0.32.0",
 ]
 
 [project.scripts]

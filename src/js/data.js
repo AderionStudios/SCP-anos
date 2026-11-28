@@ -5,7 +5,7 @@
   "use strict";
 
   const APP_CONFIG = Object.freeze({
-    version: "1.2.0",
+    version: "1.3.0",
     audioBasePath: "assets/audio",
     downloadPrefix: "V6_",
     dryProfile: "dry",

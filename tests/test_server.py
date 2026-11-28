@@ -13,12 +13,17 @@ from fastapi.testclient import TestClient
 
 import scp_anons.cli as cli_module
 from scp_anons.config import AppPaths
+from scp_anons.kokoro_tts import KokoroError, KokoroSynthesizer, KokoroVoice
 from scp_anons.models import VoiceModel
 from scp_anons.server import create_app
 from scp_anons.tts import PiperSynthesizer
 
 SAMPLE_CONFIG = json.dumps(
-    {"language": {"code": "tr_TR"}, "audio": {"sample_rate": 22050}}
+    {
+        "num_symbols": 256,
+        "language": {"code": "tr_TR"},
+        "audio": {"sample_rate": 22050},
+    }
 ).encode("utf-8")
 
 
@@ -65,15 +70,32 @@ def _make_paths(tmp_path: Path) -> AppPaths:
     )
 
 
+class _StubKokoroSynthesizer(KokoroSynthesizer):
+    """Deterministic test double for KokoroSynthesizer."""
+
+    def __init__(self, fail_with: Exception | None = None) -> None:
+        super().__init__()
+        self._fail_with = fail_with
+
+    def synthesize_wav(self, voice: KokoroVoice, text: str) -> bytes:
+        if self._fail_with is not None:
+            raise self._fail_with
+        return _make_wav_bytes()
+
+
 def test_health_index_upload_list_and_synthesize(tmp_path: Path) -> None:
-    """Full end-to-end API flow: health -> upload -> list -> synthesize."""
+    """Full end-to-end API flow for both Piper and Kokoro engines."""
     paths = _make_paths(tmp_path)
-    app = create_app(paths=paths, synthesizer=_StubSynthesizer())
+    app = create_app(
+        paths=paths,
+        synthesizer=_StubSynthesizer(),
+        kokoro_synthesizer=_StubKokoroSynthesizer(),
+    )
     client = TestClient(app)
 
     assert client.get("/api/health").status_code == 200
     assert client.get("/").status_code == 200
-    assert client.get("/api/models").json() == {"models": []}
+    assert client.get("/api/models").json() == {"models": [], "kokoro_voices": []}
 
     upload_resp = client.post(
         "/api/models/upload",
@@ -85,12 +107,21 @@ def test_health_index_upload_list_and_synthesize(tmp_path: Path) -> None:
     assert upload_resp.status_code == 201
     assert upload_resp.json()["model"]["id"] == "tr_TR-demo"
 
-    models_resp = client.get("/api/models")
-    assert len(models_resp.json()["models"]) == 1
+    kokoro_upload = client.post(
+        "/api/kokoro/upload",
+        files={"pt_file": ("am_santa.pt", b"PT_BYTES", "application/octet-stream")},
+    )
+    assert kokoro_upload.status_code == 201
+    assert kokoro_upload.json()["voice"]["id"] == "am_santa"
+
+    models_resp = client.get("/api/models").json()
+    assert len(models_resp["models"]) == 1
+    assert len(models_resp["kokoro_voices"]) == 1
 
     synth_resp = client.post(
         "/api/synthesize",
         json={
+            "engine": "piper",
             "model_id": "tr_TR-demo",
             "text": "Dikkat, test anonsu.",
             "profile": "pa",
@@ -101,6 +132,19 @@ def test_health_index_upload_list_and_synthesize(tmp_path: Path) -> None:
     assert synth_resp.headers["content-type"] == "audio/wav"
     assert synth_resp.content.startswith(b"RIFF")
 
+    kokoro_synth = client.post(
+        "/api/synthesize",
+        json={
+            "engine": "kokoro",
+            "model_id": "am_santa",
+            "text": "Attention all personnel.",
+            "profile": "cassie",
+            "include_chime": True,
+        },
+    )
+    assert kokoro_synth.status_code == 200
+    assert kokoro_synth.content.startswith(b"RIFF")
+
 
 def test_api_error_responses(tmp_path: Path) -> None:
     """API endpoints should return proper 400, 404, and 500 error codes."""
@@ -108,8 +152,30 @@ def test_api_error_responses(tmp_path: Path) -> None:
     app = create_app(
         paths=paths,
         synthesizer=_StubSynthesizer(fail_with=RuntimeError("boom")),
+        kokoro_synthesizer=_StubKokoroSynthesizer(fail_with=KokoroError("no kokoro")),
     )
     client = TestClient(app)
+
+    bad_kokoro = client.post(
+        "/api/kokoro/upload",
+        files={"pt_file": ("bad.txt", b"x", "text/plain")},
+    )
+    assert bad_kokoro.status_code == 400
+
+    client.post(
+        "/api/kokoro/upload",
+        files={"pt_file": ("am_santa.pt", b"PT", "application/octet-stream")},
+    )
+    kokoro_err = client.post(
+        "/api/synthesize",
+        json={
+            "engine": "kokoro",
+            "model_id": "am_santa",
+            "text": "hi",
+            "profile": "pa",
+        },
+    )
+    assert kokoro_err.status_code == 422
 
     bad_upload = client.post(
         "/api/models/upload",

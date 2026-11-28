@@ -60,26 +60,42 @@
         </div>
       </section>
 
-      <section class="control-panel" aria-label="Piper ONNX canlı anons stüdyosu">
-        <h2 class="panel-title">PIPER ONNX CANLI ANONS STÜDYOSU</h2>
+      <section class="control-panel" aria-label="Canlı TTS anons stüdyosu">
+        <h2 class="panel-title">CANLI ANONS STÜDYOSU (PIPER ONNX + KOKORO-82M)</h2>
         <p id="studio-hint" class="studio-hint">
           Yerel sunucu kontrol ediliyor...
         </p>
 
+        <div class="field-group">
+          <label for="studio-engine">SES MOTORU</label>
+          <select id="studio-engine" name="studio-engine">
+            <option value="piper" selected>Piper TTS (.onnx — TR / EN)</option>
+            <option value="kokoro">Kokoro-82M (.pt — EN / Çoklu Dil)</option>
+          </select>
+        </div>
+
         <form id="upload-form" class="upload-box">
           <div class="field-group">
-            <label for="onnx-file">YENİ SES MODELİ (.onnx, .pt veya .ckpt)</label>
+            <label for="onnx-file">PIPER MODELİ (.onnx, .pt veya .ckpt)</label>
             <input id="onnx-file" type="file" accept=".onnx,.pt,.ckpt" required />
           </div>
           <div class="field-group">
-            <label for="config-file">MODEL YAPILANDIRMASI (.onnx.json / .json)</label>
+            <label for="config-file">PIPER YAPILANDIRMASI (.onnx.json / .json)</label>
             <input id="config-file" type="file" accept=".json" required />
           </div>
-          <button id="upload-btn" type="submit">Model Yükle / Dönüştür</button>
+          <button id="upload-btn" type="submit">Piper Modeli Yükle</button>
+        </form>
+
+        <form id="kokoro-upload-form" class="upload-box" hidden>
+          <div class="field-group">
+            <label for="kokoro-file">KOKORO-82M SES DOSYASI (.pt — JSON gerekmez)</label>
+            <input id="kokoro-file" type="file" accept=".pt" required />
+          </div>
+          <button id="kokoro-upload-btn" type="submit">Kokoro Sesi Yükle (.pt)</button>
         </form>
 
         <div class="field-group">
-          <label for="studio-model">YÜKLÜ ONNX MODELİ</label>
+          <label for="studio-model">YÜKLÜ SES MODELİ</label>
           <select id="studio-model" name="studio-model">
             <option value="">Yüklü model bulunamadı</option>
           </select>
