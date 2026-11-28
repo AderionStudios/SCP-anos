@@ -451,7 +451,7 @@
     const modelId = ui.model.value;
     const text = ui.text.value.trim();
     const profile = ui.profile.value;
-    const includeChime = ui.chime.checked;
+    const alarmType = ui.alarm.value;
     const saveName = ui.saveName.value.trim() || null;
 
     if (!modelId) {
@@ -474,7 +474,8 @@
           model_id: modelId,
           text,
           profile,
-          include_chime: includeChime,
+          alarm_type: alarmType,
+          include_chime: alarmType !== "none",
           save_name: saveName,
         }),
       });
@@ -552,7 +553,7 @@
       profile: getRequiredElement("studio-profile"),
       saveName: getRequiredElement("studio-save-name"),
       text: getRequiredElement("studio-text"),
-      chime: getRequiredElement("studio-chime"),
+      alarm: getRequiredElement("studio-alarm"),
       status: getRequiredElement("studio-status"),
       audio: getRequiredElement("studio-audio"),
       generateBtn: getRequiredElement("studio-generate"),

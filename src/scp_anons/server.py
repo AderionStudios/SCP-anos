@@ -48,6 +48,9 @@ class SynthesizeRequest(BaseModel):
     text: str = Field(..., min_length=1, max_length=2000)
     profile: str = Field(default="pa")
     include_chime: bool = Field(default=True)
+    alarm_type: Literal["none", "chime", "us_eas", "emergency"] | None = Field(
+        default=None
+    )
     save_name: str | None = Field(default=None, max_length=96)
 
 
@@ -229,7 +232,13 @@ def create_app(
                 raw_wav = piper_engine.synthesize_wav(model, request.text)
                 model_label = model.id
 
-            chime_path = resolved_paths.chime_path if request.include_chime else None
+            resolved_alarm = (
+                request.alarm_type
+                if request.alarm_type is not None
+                else ("chime" if request.include_chime else "none")
+            )
+            chime_path = resolved_paths.resolved_alarm_path(resolved_alarm)
+
             processed_wav = process_announcement(
                 speech_wav=raw_wav,
                 profile=request.profile,

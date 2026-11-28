@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.0] - 2026-11-28
+
+### Added
+- **Giriş Sinyali / Alarm Seçici (`alarm_type`):** Mevcut normal tesis giriş sinyali (`intro_chime.wav` — dın-dın) yanına acil durumlar için Amerikan EAS çift tonlu alarmı (`assets/audio/alarm_us_eas.wav`, 853 + 960 Hz) ve sinyalsiz (`none`) seçeneği eklendi.
+
 ## [2.0.0] - 2026-11-28
 
 ### Removed

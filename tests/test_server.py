@@ -58,6 +58,7 @@ def _make_paths(tmp_path: Path) -> AppPaths:
     audio_dir.mkdir(parents=True)
     chime_path = audio_dir / "intro_chime.wav"
     chime_path.write_bytes(_make_wav_bytes())
+    (audio_dir / "alarm_us_eas.wav").write_bytes(_make_wav_bytes())
     (tmp_path / "src").mkdir()
     (tmp_path / "index.html").write_text(
         "<html><body>OK</body></html>", encoding="utf-8"
@@ -139,12 +140,25 @@ def test_health_index_upload_list_and_synthesize(tmp_path: Path) -> None:
             "model_id": "am_santa",
             "text": "Attention all personnel.",
             "profile": "cassie",
-            "include_chime": True,
+            "alarm_type": "us_eas",
             "save_name": "omega1_alert",
         },
     )
     assert kokoro_synth.status_code == 200
     assert kokoro_synth.content.startswith(b"RIFF")
+
+    no_alarm_synth = client.post(
+        "/api/synthesize",
+        json={
+            "engine": "piper",
+            "model_id": "tr_TR-demo",
+            "text": "Sinyalsiz test.",
+            "profile": "dry",
+            "alarm_type": "none",
+        },
+    )
+    assert no_alarm_synth.status_code == 200
+    assert no_alarm_synth.content.startswith(b"RIFF")
 
     # Templates CRUD
     templates_resp = client.get("/api/templates")

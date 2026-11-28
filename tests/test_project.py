@@ -11,6 +11,8 @@ STYLES_CSS = PROJECT_ROOT / "src" / "css" / "styles.css"
 DATA_JS = PROJECT_ROOT / "src" / "js" / "data.js"
 APP_JS = PROJECT_ROOT / "src" / "js" / "app.js"
 CHIME_WAV = PROJECT_ROOT / "assets" / "audio" / "intro_chime.wav"
+US_EAS_WAV = PROJECT_ROOT / "assets" / "audio" / "alarm_us_eas.wav"
+ALARM_WAVS = (CHIME_WAV, US_EAS_WAV)
 GITATTRIBUTES = PROJECT_ROOT / ".gitattributes"
 
 REQUIRED_ELEMENT_IDS = (
@@ -22,7 +24,7 @@ REQUIRED_ELEMENT_IDS = (
     "studio-engine",
     "studio-model",
     "studio-profile",
-    "studio-chime",
+    "studio-alarm",
     "studio-audio",
     "studio-generate",
     "studio-save",
@@ -79,7 +81,14 @@ class TestProjectStructure(unittest.TestCase):
 
     def test_required_files_exist(self) -> None:
         """All core project files must exist."""
-        for path in (INDEX_HTML, STYLES_CSS, DATA_JS, APP_JS, GITATTRIBUTES, CHIME_WAV):
+        for path in (
+            INDEX_HTML,
+            STYLES_CSS,
+            DATA_JS,
+            APP_JS,
+            GITATTRIBUTES,
+            *ALARM_WAVS,
+        ):
             self.assertTrue(path.is_file(), f"Missing required file: {path}")
 
     def test_git_lfs_tracks_wav(self) -> None:
@@ -120,13 +129,14 @@ class TestProjectStructure(unittest.TestCase):
                 f"Unbalanced parentheses in {js_file}",
             )
 
-    def test_intro_chime_wav_is_valid_stereo_pcm(self) -> None:
-        """intro_chime.wav must be readable stereo 16-bit 22050 Hz PCM audio."""
-        with wave.open(str(CHIME_WAV), "rb") as wav_file:
-            self.assertEqual(wav_file.getnchannels(), 2)
-            self.assertEqual(wav_file.getsampwidth(), 2)
-            self.assertEqual(wav_file.getframerate(), 22050)
-            self.assertGreater(wav_file.getnframes(), 0)
+    def test_alarm_wavs_are_valid_stereo_pcm(self) -> None:
+        """All chime and alarm WAVs must be 2ch 16-bit 22050 Hz PCM."""
+        for wav_path in ALARM_WAVS:
+            with wave.open(str(wav_path), "rb") as wav_file:
+                self.assertEqual(wav_file.getnchannels(), 2, wav_path.name)
+                self.assertEqual(wav_file.getsampwidth(), 2, wav_path.name)
+                self.assertEqual(wav_file.getframerate(), 22050, wav_path.name)
+                self.assertGreater(wav_file.getnframes(), 0, wav_path.name)
 
 
 if __name__ == "__main__":

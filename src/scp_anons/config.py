@@ -35,6 +35,15 @@ class AppPaths:
         """Return the saved WAV library directory, defaulting to assets/saved."""
         return self.saved_dir or (self.project_root / "assets" / "saved")
 
+    def resolved_alarm_path(self, alarm_type: str) -> Path | None:
+        """Resolve the WAV path for a given alarm type."""
+        mapping: dict[str, Path] = {
+            "chime": self.chime_path,
+            "us_eas": self.audio_dir / "alarm_us_eas.wav",
+            "emergency": self.audio_dir / "alarm_us_eas.wav",
+        }
+        return mapping.get(alarm_type)
+
 
 @dataclass(frozen=True)
 class ServerConfig:

@@ -109,10 +109,18 @@
           </div>
         </div>
 
-        <label class="checkbox-label" for="studio-chime">
-          <input id="studio-chime" type="checkbox" checked />
-          Tesis giriş sinyalini ekle (205 ms örtüşme)
-        </label>
+        <div class="field-group">
+          <label for="studio-alarm">GİRİŞ SİNYALİ / ALARM</label>
+          <select id="studio-alarm" name="studio-alarm">
+            <option value="chime" selected>
+              Normal Tesis Sinyali (Dın-Dın · 205 ms örtüşme)
+            </option>
+            <option value="us_eas">
+              Acil Durum Alarmı (US EAS · 853 + 960 Hz)
+            </option>
+            <option value="none">Sinyal / Alarm Yok</option>
+          </select>
+        </div>
 
         <p id="studio-status" class="status-message" role="alert" hidden></p>
 
