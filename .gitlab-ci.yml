@@ -1,0 +1,11 @@
+stages:
+  - qa
+
+variables:
+  GIT_LFS_SKIP_SMUDGE: "0"
+
+qa-and-tests:
+  stage: qa
+  image: python:3.12-slim
+  script:
+    - python3 scripts/run_qa.py

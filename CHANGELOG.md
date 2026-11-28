@@ -1,0 +1,18 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [1.0.0] - 2026-11-28
+
+### Changed
+- Monolitik `SCP_Anons_V6.html` (28 MB) modüler web projesi yapısına ayrıldı (`index.html`, `src/css/styles.css`, `src/js/data.js`, `src/js/app.js`).
+- Gömülü 24 adet Base64 WAV kaydı `assets/audio/` altına gerçek `.wav` dosyaları olarak ayıklandı.
+
+### Added
+- `*.wav` dosyaları için Git LFS yapılandırması (`.gitattributes`).
+- Hata yönetimi ve `?debug=true` hata ayıklama (debug) günlüğü desteği.
+- Otomatik doğrulama testleri (`tests/test_project.py`) ve QA betiği (`scripts/run_qa.py`).
+- GitLab CI (`.gitlab-ci.yml`) ve GitHub Actions (`.github/workflows/ci.yml`) iş akışları.

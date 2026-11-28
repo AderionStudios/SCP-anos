@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Foundation / PA Lab V6</title>
+    <link rel="stylesheet" href="src/css/styles.css" />
+    <script src="src/js/data.js" defer></script>
+    <script src="src/js/app.js" defer></script>
+  </head>
+  <body>
+    <header class="page-header">
+      <small class="system-tag">FOUNDATION INTERNAL SYSTEM // AUDIO ENGINEERING</small>
+      <h1>PA SYSTEM — V6</h1>
+      <p class="subtitle">
+        Sinyalle eşleştirilmiş stereo hoparlör · Kesintisiz geçiş · Çevrimdışı WAV
+      </p>
+    </header>
+
+    <main>
+      <section class="control-panel" aria-label="Anons kontrolleri">
+        <div class="field-group">
+          <label for="lang">DİL / LANGUAGE</label>
+          <select id="lang" name="lang">
+            <option value="tr">Türkçe / Fahrettin</option>
+            <option value="en">English / Ryan</option>
+          </select>
+        </div>
+
+        <div class="field-group">
+          <label for="event">OLAY</label>
+          <select id="event" name="event">
+            <option value="breach">Muhafaza ihlali</option>
+            <option value="routine">Vardiya anonsu</option>
+            <option value="power">Elektrik kesintisi</option>
+          </select>
+        </div>
+
+        <div class="field-group">
+          <label for="profile">SES PROFİLİ</label>
+          <select id="profile" name="profile">
+            <option value="dry">A — Hafif eşleştirme</option>
+            <option value="pa" selected>B — Sinyalle uyumlu tesis hoparlörü</option>
+            <option value="cassie">C — Koyu metalik tesis hoparlörü</option>
+            <option value="emergency">D — Dar bant acil durum</option>
+          </select>
+        </div>
+
+        <p id="msg" class="transcript" aria-live="polite"></p>
+        <p id="status" class="status-message" role="alert" hidden></p>
+
+        <audio id="audio" controls preload="metadata"></audio>
+
+        <div class="actions">
+          <button id="compare" type="button">A / seçili efekt karşılaştır</button>
+          <a id="save" class="action-link" download>WAV kaydet</a>
+        </div>
+      </section>
+    </main>
+
+    <footer class="page-footer">
+      24 kayıt · Sinyal ve konuşma 205 ms örtüşür; arada ek sessizlik yok. Efektler
+      kaynak sinyale yaklaşık eşleştirildi. B profili önerilir. Ses seviyesini düşükten
+      başlat.
+    </footer>
+  </body>
+</html>
