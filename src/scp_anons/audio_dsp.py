@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import logging
+import subprocess
 import wave
 from dataclasses import dataclass
 from math import gcd
@@ -18,6 +19,10 @@ LOGGER = logging.getLogger(__name__)
 TARGET_SAMPLE_RATE = 22050
 OVERLAP_MS = 205
 VALID_PROFILES = ("dry", "pa", "cassie", "emergency")
+MIN_SPEED = 0.50
+MAX_SPEED = 2.00
+MIN_PITCH_SEMITONES = -12.0
+MAX_PITCH_SEMITONES = 12.0
 
 
 @dataclass(frozen=True)
@@ -190,6 +195,124 @@ def normalize_peak(
     return np.asarray(samples * (target_peak / peak), dtype=np.float32)
 
 
+def _build_atempo_chain(tempo: float) -> str:
+    """Build chained ffmpeg atempo filters supporting any tempo in [0.25, 4.0]."""
+    factors: list[float] = []
+    remaining = tempo
+    while remaining < 0.5:
+        factors.append(0.5)
+        remaining /= 0.5
+    while remaining > 2.0:
+        factors.append(2.0)
+        remaining /= 2.0
+    factors.append(remaining)
+    return ",".join(f"atempo={factor:.6f}" for factor in factors)
+
+
+def _run_ffmpeg_filter(
+    wav_bytes: bytes,
+    sample_rate: int,
+    filter_graph: str,
+) -> bytes | None:
+    """Apply an ffmpeg audio filter graph to WAV bytes; return None on failure."""
+    completed = subprocess.run(
+        [
+            "ffmpeg",
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-f",
+            "wav",
+            "-i",
+            "pipe:0",
+            "-af",
+            filter_graph,
+            "-f",
+            "wav",
+            "-acodec",
+            "pcm_s16le",
+            "-ar",
+            str(sample_rate),
+            "-ac",
+            "2",
+            "pipe:1",
+        ],
+        input=wav_bytes,
+        capture_output=True,
+        check=False,
+    )
+    if completed.returncode == 0 and completed.stdout.startswith(b"RIFF"):
+        return completed.stdout
+    return None
+
+
+def apply_pitch_and_speed(
+    samples: NDArray[np.float32],
+    sample_rate: int,
+    speed: float = 1.0,
+    pitch_semitones: float = 0.0,
+) -> NDArray[np.float32]:
+    """Apply EasyEffects-style independent tempo (speed) and pitch shift."""
+    if not MIN_SPEED <= speed <= MAX_SPEED:
+        raise ValueError(f"Speed must be between {MIN_SPEED} and {MAX_SPEED}")
+    if not MIN_PITCH_SEMITONES <= pitch_semitones <= MAX_PITCH_SEMITONES:
+        raise ValueError(
+            f"Pitch must be between {MIN_PITCH_SEMITONES} and {MAX_PITCH_SEMITONES}"
+        )
+
+    if abs(speed - 1.0) < 1e-4 and abs(pitch_semitones) < 1e-4:
+        return samples
+
+    pitch_ratio = 2.0 ** (pitch_semitones / 12.0)
+    raw_wav = encode_wav_bytes(samples, sample_rate)
+
+    # 1. Prefer ffmpeg RubberBand (same high-quality engine used by Linux EasyEffects).
+    rubberband_graph = f"rubberband=pitch={pitch_ratio:.6f}:tempo={speed:.6f}"
+    out_wav = _run_ffmpeg_filter(raw_wav, sample_rate, rubberband_graph)
+
+    # 2. Fallback to ffmpeg asetrate + aresample + atempo (works on any ffmpeg build).
+    if out_wav is None:
+        shifted_rate = max(4000, int(round(sample_rate * pitch_ratio)))
+        tempo_compensation = speed / pitch_ratio
+        atempo_chain = _build_atempo_chain(tempo_compensation)
+        fallback_graph = (
+            f"asetrate={shifted_rate},aresample={sample_rate},{atempo_chain}"
+        )
+        out_wav = _run_ffmpeg_filter(raw_wav, sample_rate, fallback_graph)
+
+    if out_wav is not None:
+        decoded, _rate = decode_wav_bytes(out_wav)
+        return ensure_stereo(decoded)
+
+    # 3. Last-resort pure Python fallback if ffmpeg binary is unavailable.
+    import librosa
+
+    stereo = ensure_stereo(samples)
+    channels: list[NDArray[np.float32]] = []
+    for ch_idx in range(2):
+        channel = np.ascontiguousarray(stereo[:, ch_idx], dtype=np.float32)
+        if abs(speed - 1.0) >= 1e-4:
+            channel = np.asarray(
+                librosa.effects.time_stretch(channel, rate=speed),
+                dtype=np.float32,
+            )
+        if abs(pitch_semitones) >= 1e-4:
+            channel = np.asarray(
+                librosa.effects.pitch_shift(
+                    channel,
+                    sr=sample_rate,
+                    n_steps=pitch_semitones,
+                ),
+                dtype=np.float32,
+            )
+        channels.append(channel)
+
+    min_len = min(ch.shape[0] for ch in channels)
+    return np.column_stack((channels[0][:min_len], channels[1][:min_len])).astype(
+        np.float32
+    )
+
+
 def apply_pa_profile(
     samples: NDArray[np.float32],
     sample_rate: int,
@@ -238,11 +361,19 @@ def process_announcement(
     speech_wav: bytes,
     profile: str,
     chime_path: Path | None = None,
+    speed: float = 1.0,
+    pitch_semitones: float = 0.0,
 ) -> bytes:
-    """Process raw Piper speech WAV into a stereo PA announcement WAV."""
+    """Process raw TTS speech WAV with pitch/speed, PA profile, and optional alarm."""
     speech_samples, src_rate = decode_wav_bytes(speech_wav)
     speech_resampled = resample_audio(speech_samples, src_rate, TARGET_SAMPLE_RATE)
-    processed_speech = apply_pa_profile(speech_resampled, TARGET_SAMPLE_RATE, profile)
+    speech_shaped = apply_pitch_and_speed(
+        speech_resampled,
+        TARGET_SAMPLE_RATE,
+        speed=speed,
+        pitch_semitones=pitch_semitones,
+    )
+    processed_speech = apply_pa_profile(speech_shaped, TARGET_SAMPLE_RATE, profile)
 
     final_audio = processed_speech
     if chime_path is not None and chime_path.is_file():

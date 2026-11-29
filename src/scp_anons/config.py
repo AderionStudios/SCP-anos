@@ -39,6 +39,10 @@ class AppPaths:
         """Return the XTTS-v2 reference WAV directory, defaulting to models/xtts."""
         return self.models_dir / "xtts"
 
+    def resolved_lexicon_path(self) -> Path:
+        """Return the pronunciation lexicon JSON path."""
+        return self.project_root / "data" / "lexicon.json"
+
     def resolved_alarm_path(self, alarm_type: str) -> Path | None:
         """Resolve the WAV path for a given alarm type."""
         mapping: dict[str, Path] = {

@@ -135,6 +135,12 @@ input[type="file"] {
   width: 100%;
 }
 
+input[type="range"] {
+  width: 100%;
+  accent-color: var(--text-ok);
+  cursor: pointer;
+}
+
 textarea {
   resize: vertical;
   line-height: 1.5;

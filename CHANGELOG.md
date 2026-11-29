@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.4.0] - 2026-11-29
+
+### Added
+- **Türkçe Fonetik Telaffuz Sözlüğü (`src/scp_anons/pronunciation.py`):** `SCP → Es Si Pi`, `MTF → Em Ti Ef`, `Euclid → Yüklid`, `Alpha → Alfa`, `O5 → O Beş` vb. kurallarla tüm motorlarda doğru telaffuz + arayüzden kelime ekleme/silme (`GET/POST/DELETE /api/lexicon`).
+- **Evrensel EasyEffects Hız (Tempo) ve Kalınlık (Pitch) DSP (`audio_dsp.py`):** Tüm 6 TTS motoru (XTTS-v2, Edge-TTS, Gemini, ElevenLabs, Piper, Kokoro) için bağımsız `speed` (`0.70x–1.35x`) ve `pitch_semitones` (`-6..+6` yarım ton) kontrolü.
+
 ## [2.3.0] - 2026-11-29
 
 ### Added

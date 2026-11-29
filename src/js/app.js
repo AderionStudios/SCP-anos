@@ -499,6 +499,84 @@
   }
 
   /**
+   * Render the editable phonetic pronunciation lexicon list.
+   * @param {Record<string, HTMLElement>} ui
+   * @param {Record<string, string>} entries
+   */
+  function renderLexiconList(ui, entries) {
+    ui.lexiconList.innerHTML = "";
+    const keys = Object.keys(entries).sort();
+    for (const term of keys) {
+      const li = document.createElement("li");
+      li.className = "library-item";
+      const row = document.createElement("div");
+      row.className = "library-header";
+
+      const text = document.createElement("span");
+      text.textContent = `${term} → ${entries[term]}`;
+
+      const delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = "btn-danger";
+      delBtn.textContent = "Sil";
+      delBtn.addEventListener("click", async () => {
+        await fetch(`${APP_CONFIG.apiBase}/lexicon/${encodeURIComponent(term)}`, {
+          method: "DELETE",
+        });
+        await refreshLexicon(ui);
+      });
+
+      row.appendChild(text);
+      row.appendChild(delBtn);
+      li.appendChild(row);
+      ui.lexiconList.appendChild(li);
+    }
+  }
+
+  /**
+   * Fetch phonetic pronunciation lexicon entries from the API.
+   * @param {Record<string, HTMLElement>} ui
+   */
+  async function refreshLexicon(ui) {
+    const response = await fetch(`${APP_CONFIG.apiBase}/lexicon`);
+    if (!response.ok) {
+      return;
+    }
+    const payload = await response.json();
+    renderLexiconList(ui, payload.entries || {});
+  }
+
+  /**
+   * Save a new custom phonetic pronunciation rule.
+   * @param {Record<string, HTMLElement>} ui
+   */
+  async function handleSaveLexicon(ui) {
+    const term = ui.lexTerm.value.trim();
+    const phonetic = ui.lexPhonetic.value.trim();
+    if (!term || !phonetic) {
+      return;
+    }
+    ui.lexSaveBtn.disabled = true;
+    try {
+      const response = await fetch(`${APP_CONFIG.apiBase}/lexicon`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ term, phonetic }),
+      });
+      const payload = await response.json();
+      if (!response.ok) {
+        throw new Error(payload.detail || "Telaffuz kuralı eklenemedi.");
+      }
+      renderLexiconList(ui, payload.entries || {});
+      ui.lexiconForm.reset();
+    } catch (error) {
+      setStatusMessage(ui.status, String(error.message || error));
+    } finally {
+      ui.lexSaveBtn.disabled = false;
+    }
+  }
+
+  /**
    * Synthesize the rendered announcement with PA DSP effects and optional save.
    * @param {Record<string, HTMLElement>} ui
    * @param {Record<string, any>} state
@@ -535,6 +613,9 @@
           include_chime: alarmType !== "none",
           edge_rate: ui.edgeRate.value,
           edge_pitch: ui.edgePitch.value,
+          speed: parseFloat(ui.speed.value),
+          pitch_semitones: parseFloat(ui.pitch.value),
+          apply_pronunciation: ui.pronunciation.checked,
           api_key: ui.cloudApiKey.value.trim() || null,
           style_prompt: ui.geminiStyle.value.trim() || null,
           xtts_language: ui.xttsLanguage.value,
@@ -592,6 +673,7 @@
         refreshTemplates(ui, state),
         refreshModels(ui, state),
         refreshLibrary(ui),
+        refreshLexicon(ui),
       ]);
     } catch (_error) {
       ui.hint.textContent =
@@ -624,6 +706,17 @@
       xttsOptions: getRequiredElement("xtts-options"),
       xttsLanguage: getRequiredElement("xtts-language"),
       profile: getRequiredElement("studio-profile"),
+      speed: getRequiredElement("studio-speed"),
+      speedValue: getRequiredElement("speed-value"),
+      pitch: getRequiredElement("studio-pitch"),
+      pitchValue: getRequiredElement("pitch-value"),
+      dspResetBtn: getRequiredElement("dsp-reset-btn"),
+      pronunciation: getRequiredElement("studio-pronunciation"),
+      lexiconForm: getRequiredElement("lexicon-form"),
+      lexTerm: getRequiredElement("lex-term"),
+      lexPhonetic: getRequiredElement("lex-phonetic"),
+      lexSaveBtn: getRequiredElement("lex-save-btn"),
+      lexiconList: getRequiredElement("lexicon-list"),
       saveName: getRequiredElement("studio-save-name"),
       text: getRequiredElement("studio-text"),
       alarm: getRequiredElement("studio-alarm"),
@@ -685,6 +778,25 @@
       event.preventDefault();
       handleLibraryUpload(ui);
     });
+    ui.lexiconForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+      handleSaveLexicon(ui);
+    });
+    const syncDspLabels = () => {
+      ui.speedValue.textContent = `${parseFloat(ui.speed.value).toFixed(2)}x`;
+      const pitchNum = parseFloat(ui.pitch.value);
+      const sign = pitchNum > 0 ? "+" : "";
+      ui.pitchValue.textContent = `${sign}${pitchNum.toFixed(1)} st`;
+    };
+    ui.speed.addEventListener("input", syncDspLabels);
+    ui.pitch.addEventListener("input", syncDspLabels);
+    ui.dspResetBtn.addEventListener("click", () => {
+      ui.speed.value = "1.00";
+      ui.pitch.value = "0";
+      syncDspLabels();
+    });
+    syncDspLabels();
+
     ui.generateBtn.addEventListener("click", () => handleSynthesize(ui, state));
 
     connectBackend(ui, state);

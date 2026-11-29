@@ -197,6 +197,20 @@ def test_health_index_upload_list_and_synthesize(tmp_path: Path) -> None:
     assert edge_synth.status_code == 200
     assert edge_synth.content.startswith(b"RIFF")
 
+    # Lexicon CRUD
+    lex_resp = client.get("/api/lexicon")
+    assert lex_resp.status_code == 200
+    assert lex_resp.json()["entries"]["SCP"] == "Es Si Pi"
+
+    add_lex = client.post(
+        "/api/lexicon",
+        json={"term": "Warhead", "phonetic": "Vorhed"},
+    )
+    assert add_lex.status_code == 201
+    assert add_lex.json()["entries"]["Warhead"] == "Vorhed"
+    assert client.delete("/api/lexicon/Warhead").status_code == 204
+    assert client.delete("/api/lexicon/Warhead").status_code == 404
+
     # Templates CRUD
     templates_resp = client.get("/api/templates")
     assert templates_resp.status_code == 200

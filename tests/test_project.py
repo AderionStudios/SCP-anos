@@ -106,7 +106,7 @@ class TestProjectStructure(unittest.TestCase):
 
         self.assertTrue(parser.asset_refs, "No stylesheet or script links found")
         for ref in parser.asset_refs:
-            resolved = PROJECT_ROOT / ref
+            resolved = PROJECT_ROOT / ref.split("?", maxsplit=1)[0]
             self.assertTrue(resolved.is_file(), f"Broken local asset link: {ref}")
 
     def test_css_balanced_braces(self) -> None:

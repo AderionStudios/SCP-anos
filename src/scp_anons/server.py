@@ -48,6 +48,12 @@ from scp_anons.models import (
     resolve_voice_model,
     save_or_convert_uploaded_model,
 )
+from scp_anons.pronunciation import (
+    apply_pronunciation_lexicon,
+    delete_lexicon_entry,
+    load_lexicon,
+    save_lexicon_entry,
+)
 from scp_anons.templates import delete_template, load_templates, save_template
 from scp_anons.tts import PiperSynthesizer
 from scp_anons.xtts_engine import (
@@ -77,10 +83,20 @@ class SynthesizeRequest(BaseModel):
     )
     edge_rate: str = Field(default="-8%", max_length=12)
     edge_pitch: str = Field(default="-6Hz", max_length=12)
+    speed: float = Field(default=1.0, ge=0.50, le=2.00)
+    pitch_semitones: float = Field(default=0.0, ge=-12.0, le=12.0)
+    apply_pronunciation: bool = Field(default=True)
     api_key: str | None = Field(default=None, max_length=256)
     style_prompt: str | None = Field(default=None, max_length=500)
     xtts_language: str = Field(default="tr", max_length=16)
     save_name: str | None = Field(default=None, max_length=96)
+
+
+class LexiconEntryRequest(BaseModel):
+    """Request payload to add or update a phonetic pronunciation rule."""
+
+    term: str = Field(..., min_length=1, max_length=80)
+    phonetic: str = Field(..., min_length=1, max_length=120)
 
 
 class TemplateRequest(BaseModel):
@@ -205,6 +221,30 @@ def create_app(
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         return {"speaker": saved.to_public_dict()}
 
+    @app.get("/api/lexicon")
+    def get_lexicon() -> dict[str, dict[str, str]]:
+        return {"entries": load_lexicon(resolved_paths.resolved_lexicon_path())}
+
+    @app.post("/api/lexicon", status_code=201)
+    def upsert_lexicon(request: LexiconEntryRequest) -> dict[str, dict[str, str]]:
+        try:
+            entries = save_lexicon_entry(
+                resolved_paths.resolved_lexicon_path(),
+                request.term,
+                request.phonetic,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return {"entries": entries}
+
+    @app.delete("/api/lexicon/{term}", status_code=204)
+    def remove_lexicon(term: str) -> Response:
+        try:
+            delete_lexicon_entry(resolved_paths.resolved_lexicon_path(), term)
+        except FileNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        return Response(status_code=204)
+
     @app.get("/api/templates")
     def get_templates() -> dict[str, list[dict[str, Any]]]:
         items = load_templates(resolved_paths.resolved_templates_path())
@@ -279,8 +319,14 @@ def create_app(
             )
 
         try:
+            effective_text = request.text
+            if request.apply_pronunciation:
+                entries = load_lexicon(resolved_paths.resolved_lexicon_path())
+                effective_text = apply_pronunciation_lexicon(effective_text, entries)
+
             raw_wav, model_label = _dispatch_synthesis(
                 request=request,
+                text=effective_text,
                 paths=resolved_paths,
                 piper_engine=piper_engine,
                 kokoro_engine=kokoro_engine,
@@ -300,6 +346,8 @@ def create_app(
                 speech_wav=raw_wav,
                 profile=request.profile,
                 chime_path=chime_path,
+                speed=request.speed,
+                pitch_semitones=request.pitch_semitones,
             )
 
             if request.save_name and request.save_name.strip():
@@ -339,6 +387,7 @@ def create_app(
 
 def _dispatch_synthesis(
     request: SynthesizeRequest,
+    text: str,
     paths: AppPaths,
     piper_engine: PiperSynthesizer,
     kokoro_engine: KokoroSynthesizer,
@@ -350,12 +399,12 @@ def _dispatch_synthesis(
     """Route a synthesis request to the selected TTS backend."""
     if request.engine == "kokoro":
         voice = resolve_kokoro_voice(paths.resolved_kokoro_dir(), request.model_id)
-        return kokoro_engine.synthesize_wav(voice, request.text), voice.id
+        return kokoro_engine.synthesize_wav(voice, text), voice.id
     if request.engine == "edge":
         edge_voice = resolve_edge_voice(request.model_id)
         wav = edge_engine.synthesize_wav(
             edge_voice,
-            request.text,
+            text,
             rate=request.edge_rate,
             pitch=request.edge_pitch,
         )
@@ -363,7 +412,7 @@ def _dispatch_synthesis(
     if request.engine == "gemini":
         wav = gemini_engine.synthesize_wav(
             voice_name=request.model_id,
-            text=request.text,
+            text=text,
             api_key=request.api_key,
             style_prompt=request.style_prompt,
         )
@@ -371,7 +420,7 @@ def _dispatch_synthesis(
     if request.engine == "elevenlabs":
         wav = elevenlabs_engine.synthesize_wav(
             voice_id=request.model_id,
-            text=request.text,
+            text=text,
             api_key=request.api_key,
         )
         return wav, request.model_id
@@ -379,10 +428,10 @@ def _dispatch_synthesis(
         speaker = resolve_xtts_speaker(paths.resolved_xtts_dir(), request.model_id)
         wav = xtts_engine.synthesize_wav(
             speaker=speaker,
-            text=request.text,
+            text=text,
             language=request.xtts_language,
         )
         return wav, speaker.id
 
     model = resolve_voice_model(paths.models_dir, request.model_id)
-    return piper_engine.synthesize_wav(model, request.text), model.id
+    return piper_engine.synthesize_wav(model, text), model.id

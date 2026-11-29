@@ -4,9 +4,9 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Foundation / PA System V6 — Dinamik Anons Stüdyosu</title>
-    <link rel="stylesheet" href="src/css/styles.css" />
-    <script src="src/js/data.js" defer></script>
-    <script src="src/js/app.js" defer></script>
+    <link rel="stylesheet" href="src/css/styles.css?v=2.4.1" />
+    <script src="src/js/data.js?v=2.4.1" defer></script>
+    <script src="src/js/app.js?v=2.4.1" defer></script>
   </head>
   <body>
     <header class="page-header">
@@ -172,6 +172,68 @@
             />
           </div>
         </div>
+
+        <div class="upload-box">
+          <div class="two-col">
+            <div class="field-group">
+              <label for="studio-speed">
+                EASYEFFECTS HIZ / TEMPO: <strong id="speed-value">1.00x</strong>
+              </label>
+              <input
+                id="studio-speed"
+                type="range"
+                min="0.50"
+                max="2.00"
+                step="0.05"
+                value="1.00"
+              />
+            </div>
+
+            <div class="field-group">
+              <label for="studio-pitch">
+                EASYEFFECTS KALINLIK / PITCH:
+                <strong id="pitch-value">0.0 st</strong>
+              </label>
+              <input
+                id="studio-pitch"
+                type="range"
+                min="-12"
+                max="12"
+                step="0.5"
+                value="0"
+              />
+            </div>
+          </div>
+          <button id="dsp-reset-btn" type="button">Hız &amp; Pitch Sıfırla</button>
+        </div>
+
+        <label class="checkbox-label" for="studio-pronunciation">
+          <input id="studio-pronunciation" type="checkbox" checked />
+          Fonetik Telaffuz Sözlüğü (SCP → Es Si Pi, MTF → Em Ti Ef, Euclid → Yüklid...)
+        </label>
+
+        <details class="template-editor">
+          <summary>+ Telaffuz Sözlüğünü Görüntüle / Yeni Kelime Ekle</summary>
+          <form id="lexicon-form" class="upload-box">
+            <div class="two-col">
+              <div class="field-group">
+                <label for="lex-term">KELİME / KISALTMA</label>
+                <input id="lex-term" type="text" placeholder="Örn: SCP" required />
+              </div>
+              <div class="field-group">
+                <label for="lex-phonetic">OKUNUŞU (FONETİK)</label>
+                <input
+                  id="lex-phonetic"
+                  type="text"
+                  placeholder="Örn: Es Si Pi"
+                  required
+                />
+              </div>
+            </div>
+            <button id="lex-save-btn" type="submit">Kural Ekle</button>
+          </form>
+          <ul id="lexicon-list" class="library-list"></ul>
+        </details>
 
         <div class="field-group">
           <label for="studio-alarm">GİRİŞ SİNYALİ / ALARM</label>

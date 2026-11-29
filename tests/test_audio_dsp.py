@@ -14,6 +14,7 @@ from scp_anons.audio_dsp import (
     VALID_PROFILES,
     apply_bandpass,
     apply_pa_profile,
+    apply_pitch_and_speed,
     apply_room_echo,
     apply_soft_clip,
     decode_wav_bytes,
@@ -150,3 +151,21 @@ def test_mix_with_chime_and_process_announcement(tmp_path: Path) -> None:
 
     mixed = mix_with_chime(s_no[:2000], s_no[:2000], TARGET_SAMPLE_RATE, overlap_ms=50)
     assert mixed.shape[1] == 2
+
+
+def test_apply_pitch_and_speed_universal_dsp() -> None:
+    """Universal tempo and pitch shifting should work cleanly and validate bounds."""
+    t = np.linspace(0.0, 0.3, 6615, endpoint=False)
+    stereo = ensure_stereo((0.4 * np.sin(2.0 * np.pi * 440.0 * t)).astype(np.float32))
+
+    noop = apply_pitch_and_speed(stereo, TARGET_SAMPLE_RATE, 1.0, 0.0)
+    assert np.allclose(noop, stereo)
+
+    shifted = apply_pitch_and_speed(stereo, TARGET_SAMPLE_RATE, 1.25, -4.0)
+    assert shifted.shape[1] == 2
+    assert shifted.shape[0] < stereo.shape[0]
+
+    with pytest.raises(ValueError, match="Speed"):
+        apply_pitch_and_speed(stereo, TARGET_SAMPLE_RATE, 3.0, 0.0)
+    with pytest.raises(ValueError, match="Pitch"):
+        apply_pitch_and_speed(stereo, TARGET_SAMPLE_RATE, 1.0, 15.0)
