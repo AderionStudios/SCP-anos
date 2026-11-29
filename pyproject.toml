@@ -4,12 +4,13 @@ build-backend = "hatchling.build"
 
 [project]
 name = "scp-anons"
-version = "2.1.0"
-description = "SCP Foundation PA System V6 — Dynamic Pattern PA Studio (Piper ONNX & Kokoro-82M)."
+version = "2.2.0"
+description = "SCP Foundation PA System V6 — Dynamic Pattern PA Studio (Edge-TTS, Piper ONNX & Kokoro-82M)."
 readme = "README.md"
 license = "Apache-2.0"
 requires-python = ">=3.11"
 dependencies = [
+    "edge-tts>=7.0.0",
     "fastapi>=0.115.0",
     "kokoro>=0.9.4",
     "lightning>=2.2.0",

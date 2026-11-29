@@ -8,6 +8,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         espeak-ng \
+        ffmpeg \
         libsndfile1 \
         curl \
     && rm -rf /var/lib/apt/lists/*

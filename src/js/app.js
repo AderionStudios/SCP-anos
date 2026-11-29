@@ -222,11 +222,17 @@
    * @param {Record<string, any>} state
    */
   function renderModelOptions(ui, state) {
-    const isKokoro = ui.engine.value === "kokoro";
-    ui.uploadForm.hidden = isKokoro;
+    const engine = ui.engine.value;
+    const isKokoro = engine === "kokoro";
+    const isEdge = engine === "edge";
+    ui.uploadForm.hidden = isKokoro || isEdge;
     ui.kokoroUploadForm.hidden = !isKokoro;
 
-    const items = isKokoro ? state.kokoroVoices : state.piperModels;
+    const items = isEdge
+      ? state.edgeVoices
+      : isKokoro
+        ? state.kokoroVoices
+        : state.piperModels;
     ui.model.innerHTML = "";
     if (items.length === 0) {
       const emptyOpt = document.createElement("option");
@@ -248,7 +254,7 @@
   }
 
   /**
-   * Fetch installed Piper and Kokoro voice models.
+   * Fetch installed Piper, Kokoro, and curated Edge-TTS voice models.
    * @param {Record<string, HTMLElement>} ui
    * @param {Record<string, any>} state
    */
@@ -260,6 +266,7 @@
     const payload = await response.json();
     state.piperModels = payload.models || [];
     state.kokoroVoices = payload.kokoro_voices || [];
+    state.edgeVoices = payload.edge_voices || [];
     renderModelOptions(ui, state);
   }
 
@@ -520,8 +527,10 @@
         throw new Error("Offline");
       }
       const health = await response.json();
-      const kokoroNote = health.kokoro_available ? "Kokoro-82M hazır" : "Kokoro yok";
-      ui.hint.textContent = `Sunucu aktif (v${health.version}) · Piper hazır · ${kokoroNote}`;
+      const kokoroNote = health.kokoro_available ? "Kokoro hazır" : "Kokoro yok";
+      const edgeNote = health.edge_tts_available ? "Edge-TTS hazır" : "Edge-TTS yok";
+      ui.hint.textContent =
+        `Sunucu aktif (v${health.version}) · ${edgeNote} · Piper hazır · ${kokoroNote}`;
       ui.hint.classList.add("online");
 
       await Promise.all([
@@ -576,6 +585,7 @@
       templates: [],
       piperModels: [],
       kokoroVoices: [],
+      edgeVoices: [],
       studioUrl: null,
     };
 

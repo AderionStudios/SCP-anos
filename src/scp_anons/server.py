@@ -15,6 +15,13 @@ from scp_anons import __version__
 from scp_anons.audio_dsp import VALID_PROFILES, process_announcement
 from scp_anons.config import DEFAULT_MAX_UPLOAD_BYTES, AppPaths, get_default_paths
 from scp_anons.converter import ConversionError, is_conversion_available
+from scp_anons.edge_tts_engine import (
+    EdgeTTSError,
+    EdgeTTSSynthesizer,
+    is_edge_tts_available,
+    list_edge_voices,
+    resolve_edge_voice,
+)
 from scp_anons.kokoro_tts import (
     KokoroError,
     KokoroSynthesizer,
@@ -41,9 +48,9 @@ LOGGER = logging.getLogger(__name__)
 
 
 class SynthesizeRequest(BaseModel):
-    """Request payload for live Piper or Kokoro TTS synthesis."""
+    """Request payload for live Piper, Kokoro, or Edge-TTS synthesis."""
 
-    engine: Literal["piper", "kokoro"] = Field(default="piper")
+    engine: Literal["piper", "kokoro", "edge"] = Field(default="piper")
     model_id: str = Field(..., min_length=1, max_length=128)
     text: str = Field(..., min_length=1, max_length=2000)
     profile: str = Field(default="pa")
@@ -78,12 +85,14 @@ def create_app(
     paths: AppPaths | None = None,
     synthesizer: PiperSynthesizer | None = None,
     kokoro_synthesizer: KokoroSynthesizer | None = None,
+    edge_synthesizer: EdgeTTSSynthesizer | None = None,
     max_upload_bytes: int = DEFAULT_MAX_UPLOAD_BYTES,
 ) -> FastAPI:
     """Create and configure the SCP Anons FastAPI application."""
     resolved_paths = paths or get_default_paths()
     piper_engine = synthesizer or PiperSynthesizer()
     kokoro_engine = kokoro_synthesizer or KokoroSynthesizer()
+    edge_engine = edge_synthesizer or EdgeTTSSynthesizer()
 
     app = FastAPI(title="SCP Anons PA System V6", version=__version__)
 
@@ -94,15 +103,18 @@ def create_app(
             "version": __version__,
             "checkpoint_conversion": is_conversion_available(),
             "kokoro_available": is_kokoro_available(),
+            "edge_tts_available": is_edge_tts_available(),
         }
 
     @app.get("/api/models")
     def get_models() -> dict[str, list[dict[str, Any]]]:
         piper_models = list_voice_models(resolved_paths.models_dir)
         kokoro_voices = list_kokoro_voices(resolved_paths.resolved_kokoro_dir())
+        edge_voices = list_edge_voices()
         return {
             "models": [model.to_public_dict() for model in piper_models],
             "kokoro_voices": [voice.to_public_dict() for voice in kokoro_voices],
+            "edge_voices": [voice.to_public_dict() for voice in edge_voices],
         }
 
     @app.post("/api/models/upload", status_code=201)
@@ -224,6 +236,10 @@ def create_app(
                 )
                 raw_wav = kokoro_engine.synthesize_wav(voice, request.text)
                 model_label = voice.id
+            elif request.engine == "edge":
+                edge_voice = resolve_edge_voice(request.model_id)
+                raw_wav = edge_engine.synthesize_wav(edge_voice, request.text)
+                model_label = edge_voice.id
             else:
                 model = resolve_voice_model(
                     resolved_paths.models_dir,
@@ -256,7 +272,7 @@ def create_app(
             raise HTTPException(status_code=404, detail=str(exc)) from exc
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
-        except KokoroError as exc:
+        except (KokoroError, EdgeTTSError) as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         except RuntimeError as exc:
             LOGGER.exception("TTS synthesis failed")

@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 
 import scp_anons.cli as cli_module
 from scp_anons.config import AppPaths
+from scp_anons.edge_tts_engine import EdgeTTSError, EdgeTTSSynthesizer, EdgeVoice
 from scp_anons.kokoro_tts import KokoroError, KokoroSynthesizer, KokoroVoice
 from scp_anons.models import VoiceModel
 from scp_anons.server import create_app
@@ -84,19 +85,36 @@ class _StubKokoroSynthesizer(KokoroSynthesizer):
         return _make_wav_bytes()
 
 
+class _StubEdgeSynthesizer(EdgeTTSSynthesizer):
+    """Deterministic test double for EdgeTTSSynthesizer."""
+
+    def __init__(self, fail_with: Exception | None = None) -> None:
+        super().__init__()
+        self._fail_with = fail_with
+
+    def synthesize_wav(self, voice: EdgeVoice, text: str) -> bytes:
+        if self._fail_with is not None:
+            raise self._fail_with
+        return _make_wav_bytes()
+
+
 def test_health_index_upload_list_and_synthesize(tmp_path: Path) -> None:
-    """Full end-to-end API flow for both Piper and Kokoro engines."""
+    """Full end-to-end API flow for Piper, Kokoro, and Edge-TTS engines."""
     paths = _make_paths(tmp_path)
     app = create_app(
         paths=paths,
         synthesizer=_StubSynthesizer(),
         kokoro_synthesizer=_StubKokoroSynthesizer(),
+        edge_synthesizer=_StubEdgeSynthesizer(),
     )
     client = TestClient(app)
 
     assert client.get("/api/health").status_code == 200
     assert client.get("/").status_code == 200
-    assert client.get("/api/models").json() == {"models": [], "kokoro_voices": []}
+    initial_models = client.get("/api/models").json()
+    assert initial_models["models"] == []
+    assert initial_models["kokoro_voices"] == []
+    assert len(initial_models["edge_voices"]) >= 2
 
     upload_resp = client.post(
         "/api/models/upload",
@@ -160,6 +178,19 @@ def test_health_index_upload_list_and_synthesize(tmp_path: Path) -> None:
     assert no_alarm_synth.status_code == 200
     assert no_alarm_synth.content.startswith(b"RIFF")
 
+    edge_synth = client.post(
+        "/api/synthesize",
+        json={
+            "engine": "edge",
+            "model_id": "tr-TR-AhmetNeural",
+            "text": "Dikkat, Alpha-1 tesise girdi.",
+            "profile": "pa",
+            "alarm_type": "chime",
+        },
+    )
+    assert edge_synth.status_code == 200
+    assert edge_synth.content.startswith(b"RIFF")
+
     # Templates CRUD
     templates_resp = client.get("/api/templates")
     assert templates_resp.status_code == 200
@@ -199,8 +230,20 @@ def test_api_error_responses(tmp_path: Path) -> None:
         paths=paths,
         synthesizer=_StubSynthesizer(fail_with=RuntimeError("boom")),
         kokoro_synthesizer=_StubKokoroSynthesizer(fail_with=KokoroError("no kokoro")),
+        edge_synthesizer=_StubEdgeSynthesizer(fail_with=EdgeTTSError("offline")),
     )
     client = TestClient(app)
+
+    edge_err = client.post(
+        "/api/synthesize",
+        json={
+            "engine": "edge",
+            "model_id": "tr-TR-AhmetNeural",
+            "text": "test",
+            "profile": "pa",
+        },
+    )
+    assert edge_err.status_code == 422
 
     bad_kokoro = client.post(
         "/api/kokoro/upload",

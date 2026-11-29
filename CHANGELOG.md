@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.0] - 2026-11-29
+
+### Added
+- **Microsoft Edge-TTS motoru (`src/scp_anons/edge_tts_engine.py`):** Ek model indirmeden yüksek kaliteli Türkçe (`tr-TR-AhmetNeural`, `tr-TR-EmelNeural`) ve İngilizce (US/UK) nöral sesler, mevcut A/B/C/D PA efektleri ve Dın-Dın / US EAS alarmlarıyla tam uyumlu.
+- `Dockerfile` içine MP3→WAV yedek çözücüsü olarak `ffmpeg` eklendi.
+
 ## [2.1.0] - 2026-11-28
 
 ### Added
