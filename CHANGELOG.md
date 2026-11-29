@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.3.0] - 2026-11-29
+
+### Added
+- **Gemini TTS (`gemini-2.5-flash-preview-tts`)** ve **ElevenLabs (`eleven_multilingual_v2`)** bulut motorları (`src/scp_anons/cloud_tts.py`) — stil/ton talimatı ve `.env` veya arayüzden API anahtarı desteği.
+- **Edge-TTS hız (`rate`) ve ses kalınlığı (`pitch`) kontrolleri** (`-8%` / `-6Hz` varsayılan ciddi tesis anonsu ayarı).
+- **Offline Coqui XTTS-v2 ses klonlama motoru (`src/scp_anons/xtts_engine.py`)** ve 6–10 saniyelik referans `.wav` yükleyici (`POST /api/xtts/upload`, `coqui-tts` + CPU `torchaudio` doğrudan `uv sync` ile kurulur).
+
 ## [2.2.0] - 2026-11-29
 
 ### Added

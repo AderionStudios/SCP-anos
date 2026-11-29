@@ -115,6 +115,7 @@ body {
 select,
 textarea,
 input[type="text"],
+input[type="password"],
 input[type="file"],
 button,
 .action-link {
@@ -129,6 +130,7 @@ button,
 select,
 textarea,
 input[type="text"],
+input[type="password"],
 input[type="file"] {
   width: 100%;
 }

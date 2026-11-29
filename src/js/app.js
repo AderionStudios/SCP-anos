@@ -223,23 +223,29 @@
    */
   function renderModelOptions(ui, state) {
     const engine = ui.engine.value;
-    const isKokoro = engine === "kokoro";
-    const isEdge = engine === "edge";
-    ui.uploadForm.hidden = isKokoro || isEdge;
-    ui.kokoroUploadForm.hidden = !isKokoro;
+    ui.uploadForm.hidden = engine !== "piper";
+    ui.kokoroUploadForm.hidden = engine !== "kokoro";
+    ui.xttsUploadForm.hidden = engine !== "xtts";
+    ui.edgeOptions.hidden = engine !== "edge";
+    ui.cloudOptions.hidden = engine !== "gemini" && engine !== "elevenlabs";
+    ui.geminiStyleGroup.hidden = engine !== "gemini";
+    ui.xttsOptions.hidden = engine !== "xtts";
 
-    const items = isEdge
-      ? state.edgeVoices
-      : isKokoro
-        ? state.kokoroVoices
-        : state.piperModels;
+    const engineLists = {
+      edge: state.edgeVoices,
+      gemini: state.geminiVoices,
+      elevenlabs: state.elevenlabsVoices,
+      piper: state.piperModels,
+      kokoro: state.kokoroVoices,
+      xtts: state.xttsSpeakers,
+    };
+    const items = engineLists[engine] || [];
     ui.model.innerHTML = "";
+
     if (items.length === 0) {
       const emptyOpt = document.createElement("option");
       emptyOpt.value = "";
-      emptyOpt.textContent = isKokoro
-        ? "Yüklü Kokoro .pt sesi yok — aşağıdan yükleyin"
-        : "Yüklü Piper .onnx modeli yok — aşağıdan yükleyin";
+      emptyOpt.textContent = "Yüklü ses/model yok — aşağıdan yükleyin";
       ui.model.appendChild(emptyOpt);
       return;
     }
@@ -247,14 +253,19 @@
     for (const item of items) {
       const option = document.createElement("option");
       option.value = item.id;
-      const tag = isKokoro ? `lang:${item.lang_code}` : item.language;
+      const tag =
+        engine === "kokoro"
+          ? `lang:${item.lang_code}`
+          : engine === "xtts"
+            ? `${item.duration_seconds}s WAV`
+            : item.language;
       option.textContent = `${item.name} (${tag})`;
       ui.model.appendChild(option);
     }
   }
 
   /**
-   * Fetch installed Piper, Kokoro, and curated Edge-TTS voice models.
+   * Fetch installed voices/models for all engines from the local API.
    * @param {Record<string, HTMLElement>} ui
    * @param {Record<string, any>} state
    */
@@ -267,6 +278,9 @@
     state.piperModels = payload.models || [];
     state.kokoroVoices = payload.kokoro_voices || [];
     state.edgeVoices = payload.edge_voices || [];
+    state.geminiVoices = payload.gemini_voices || [];
+    state.elevenlabsVoices = payload.elevenlabs_voices || [];
+    state.xttsSpeakers = payload.xtts_speakers || [];
     renderModelOptions(ui, state);
   }
 
@@ -449,6 +463,42 @@
   }
 
   /**
+   * Upload a reference WAV speaker sample for offline XTTS-v2 voice cloning.
+   * @param {Record<string, HTMLElement>} ui
+   * @param {Record<string, any>} state
+   */
+  async function handleXttsUpload(ui, state) {
+    if (!ui.xttsFile.files[0]) {
+      setStatusMessage(ui.status, "Lütfen bir referans .wav dosyası seçin.");
+      return;
+    }
+    const formData = new FormData();
+    formData.append("wav_file", ui.xttsFile.files[0]);
+
+    ui.xttsUploadBtn.disabled = true;
+    setStatusMessage(ui.status, "");
+    try {
+      const response = await fetch(`${APP_CONFIG.apiBase}/xtts/upload`, {
+        method: "POST",
+        body: formData,
+      });
+      const payload = await response.json();
+      if (!response.ok) {
+        throw new Error(payload.detail || "XTTS referans WAV yüklenemedi.");
+      }
+      await refreshModels(ui, state);
+      if (payload.speaker && payload.speaker.id) {
+        ui.model.value = payload.speaker.id;
+      }
+      ui.xttsUploadForm.reset();
+    } catch (error) {
+      setStatusMessage(ui.status, String(error.message || error));
+    } finally {
+      ui.xttsUploadBtn.disabled = false;
+    }
+  }
+
+  /**
    * Synthesize the rendered announcement with PA DSP effects and optional save.
    * @param {Record<string, HTMLElement>} ui
    * @param {Record<string, any>} state
@@ -483,6 +533,11 @@
           profile,
           alarm_type: alarmType,
           include_chime: alarmType !== "none",
+          edge_rate: ui.edgeRate.value,
+          edge_pitch: ui.edgePitch.value,
+          api_key: ui.cloudApiKey.value.trim() || null,
+          style_prompt: ui.geminiStyle.value.trim() || null,
+          xtts_language: ui.xttsLanguage.value,
           save_name: saveName,
         }),
       });
@@ -559,6 +614,15 @@
       tplSaveBtn: getRequiredElement("tpl-save-btn"),
       engine: getRequiredElement("studio-engine"),
       model: getRequiredElement("studio-model"),
+      edgeOptions: getRequiredElement("edge-options"),
+      edgeRate: getRequiredElement("edge-rate"),
+      edgePitch: getRequiredElement("edge-pitch"),
+      cloudOptions: getRequiredElement("cloud-options"),
+      cloudApiKey: getRequiredElement("cloud-api-key"),
+      geminiStyleGroup: getRequiredElement("gemini-style-group"),
+      geminiStyle: getRequiredElement("gemini-style"),
+      xttsOptions: getRequiredElement("xtts-options"),
+      xttsLanguage: getRequiredElement("xtts-language"),
       profile: getRequiredElement("studio-profile"),
       saveName: getRequiredElement("studio-save-name"),
       text: getRequiredElement("studio-text"),
@@ -574,6 +638,9 @@
       kokoroUploadForm: getRequiredElement("kokoro-upload-form"),
       kokoroFile: getRequiredElement("kokoro-file"),
       kokoroUploadBtn: getRequiredElement("kokoro-upload-btn"),
+      xttsUploadForm: getRequiredElement("xtts-upload-form"),
+      xttsFile: getRequiredElement("xtts-file"),
+      xttsUploadBtn: getRequiredElement("xtts-upload-btn"),
       libraryUploadForm: getRequiredElement("library-upload-form"),
       libraryWavFile: getRequiredElement("library-wav-file"),
       libraryUploadBtn: getRequiredElement("library-upload-btn"),
@@ -586,6 +653,9 @@
       piperModels: [],
       kokoroVoices: [],
       edgeVoices: [],
+      geminiVoices: [],
+      elevenlabsVoices: [],
+      xttsSpeakers: [],
       studioUrl: null,
     };
 
@@ -606,6 +676,10 @@
     ui.kokoroUploadForm.addEventListener("submit", (event) => {
       event.preventDefault();
       handleKokoroUpload(ui, state);
+    });
+    ui.xttsUploadForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+      handleXttsUpload(ui, state);
     });
     ui.libraryUploadForm.addEventListener("submit", (event) => {
       event.preventDefault();

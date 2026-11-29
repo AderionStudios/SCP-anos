@@ -92,7 +92,13 @@ class _StubEdgeSynthesizer(EdgeTTSSynthesizer):
         super().__init__()
         self._fail_with = fail_with
 
-    def synthesize_wav(self, voice: EdgeVoice, text: str) -> bytes:
+    def synthesize_wav(
+        self,
+        voice: EdgeVoice,
+        text: str,
+        rate: str = "+0%",
+        pitch: str = "+0Hz",
+    ) -> bytes:
         if self._fail_with is not None:
             raise self._fail_with
         return _make_wav_bytes()
@@ -297,9 +303,22 @@ def test_api_error_responses(tmp_path: Path) -> None:
     )
     err_resp = client.post(
         "/api/synthesize",
-        json={"model_id": "m", "text": "hi", "profile": "dry", "include_chime": False},
+        json={
+            "engine": "piper",
+            "model_id": "m",
+            "text": "hi",
+            "profile": "dry",
+            "include_chime": False,
+        },
     )
     assert err_resp.status_code == 500
+
+    xtts_upload = client.post(
+        "/api/xtts/upload",
+        files={"wav_file": ("ref_speaker.wav", _make_wav_bytes(), "audio/wav")},
+    )
+    assert xtts_upload.status_code == 201
+    assert xtts_upload.json()["speaker"]["id"] == "ref_speaker"
 
     # Uploading a .ckpt without torch/lightning should return 422
     ckpt_resp = client.post(

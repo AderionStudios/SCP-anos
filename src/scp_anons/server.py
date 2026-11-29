@@ -1,4 +1,4 @@
-"""FastAPI web server for SCP Anons PA System V6 (Modular Templates & TTS Studio)."""
+"""FastAPI web server for SCP Anons PA System V6 (Multi-Engine PA Studio)."""
 
 from __future__ import annotations
 
@@ -13,6 +13,13 @@ from pydantic import BaseModel, Field
 
 from scp_anons import __version__
 from scp_anons.audio_dsp import VALID_PROFILES, process_announcement
+from scp_anons.cloud_tts import (
+    CloudTTSError,
+    ElevenLabsSynthesizer,
+    GeminiTTSSynthesizer,
+    list_elevenlabs_voices,
+    list_gemini_voices,
+)
 from scp_anons.config import DEFAULT_MAX_UPLOAD_BYTES, AppPaths, get_default_paths
 from scp_anons.converter import ConversionError, is_conversion_available
 from scp_anons.edge_tts_engine import (
@@ -43,14 +50,24 @@ from scp_anons.models import (
 )
 from scp_anons.templates import delete_template, load_templates, save_template
 from scp_anons.tts import PiperSynthesizer
+from scp_anons.xtts_engine import (
+    XttsError,
+    XttsSynthesizer,
+    is_xtts_available,
+    list_xtts_speakers,
+    resolve_xtts_speaker,
+    save_xtts_speaker,
+)
 
 LOGGER = logging.getLogger(__name__)
 
 
 class SynthesizeRequest(BaseModel):
-    """Request payload for live Piper, Kokoro, or Edge-TTS synthesis."""
+    """Request payload for live multi-engine TTS synthesis."""
 
-    engine: Literal["piper", "kokoro", "edge"] = Field(default="piper")
+    engine: Literal["edge", "gemini", "elevenlabs", "piper", "kokoro", "xtts"] = Field(
+        default="edge"
+    )
     model_id: str = Field(..., min_length=1, max_length=128)
     text: str = Field(..., min_length=1, max_length=2000)
     profile: str = Field(default="pa")
@@ -58,6 +75,11 @@ class SynthesizeRequest(BaseModel):
     alarm_type: Literal["none", "chime", "us_eas", "emergency"] | None = Field(
         default=None
     )
+    edge_rate: str = Field(default="-8%", max_length=12)
+    edge_pitch: str = Field(default="-6Hz", max_length=12)
+    api_key: str | None = Field(default=None, max_length=256)
+    style_prompt: str | None = Field(default=None, max_length=500)
+    xtts_language: str = Field(default="tr", max_length=16)
     save_name: str | None = Field(default=None, max_length=96)
 
 
@@ -86,6 +108,9 @@ def create_app(
     synthesizer: PiperSynthesizer | None = None,
     kokoro_synthesizer: KokoroSynthesizer | None = None,
     edge_synthesizer: EdgeTTSSynthesizer | None = None,
+    gemini_synthesizer: GeminiTTSSynthesizer | None = None,
+    elevenlabs_synthesizer: ElevenLabsSynthesizer | None = None,
+    xtts_synthesizer: XttsSynthesizer | None = None,
     max_upload_bytes: int = DEFAULT_MAX_UPLOAD_BYTES,
 ) -> FastAPI:
     """Create and configure the SCP Anons FastAPI application."""
@@ -93,6 +118,9 @@ def create_app(
     piper_engine = synthesizer or PiperSynthesizer()
     kokoro_engine = kokoro_synthesizer or KokoroSynthesizer()
     edge_engine = edge_synthesizer or EdgeTTSSynthesizer()
+    gemini_engine = gemini_synthesizer or GeminiTTSSynthesizer()
+    elevenlabs_engine = elevenlabs_synthesizer or ElevenLabsSynthesizer()
+    xtts_engine = xtts_synthesizer or XttsSynthesizer()
 
     app = FastAPI(title="SCP Anons PA System V6", version=__version__)
 
@@ -104,17 +132,23 @@ def create_app(
             "checkpoint_conversion": is_conversion_available(),
             "kokoro_available": is_kokoro_available(),
             "edge_tts_available": is_edge_tts_available(),
+            "xtts_available": is_xtts_available(),
         }
 
     @app.get("/api/models")
     def get_models() -> dict[str, list[dict[str, Any]]]:
         piper_models = list_voice_models(resolved_paths.models_dir)
         kokoro_voices = list_kokoro_voices(resolved_paths.resolved_kokoro_dir())
-        edge_voices = list_edge_voices()
+        xtts_speakers = list_xtts_speakers(resolved_paths.resolved_xtts_dir())
         return {
             "models": [model.to_public_dict() for model in piper_models],
             "kokoro_voices": [voice.to_public_dict() for voice in kokoro_voices],
-            "edge_voices": [voice.to_public_dict() for voice in edge_voices],
+            "edge_voices": [voice.to_public_dict() for voice in list_edge_voices()],
+            "gemini_voices": [voice.to_public_dict() for voice in list_gemini_voices()],
+            "elevenlabs_voices": [
+                voice.to_public_dict() for voice in list_elevenlabs_voices()
+            ],
+            "xtts_speakers": [speaker.to_public_dict() for speaker in xtts_speakers],
         }
 
     @app.post("/api/models/upload", status_code=201)
@@ -154,6 +188,22 @@ def create_app(
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         return {"voice": saved.to_public_dict()}
+
+    @app.post("/api/xtts/upload", status_code=201)
+    async def upload_xtts_speaker(
+        wav_file: Annotated[UploadFile, File(...)],
+    ) -> dict[str, Any]:
+        data = await wav_file.read()
+        try:
+            saved = save_xtts_speaker(
+                xtts_dir=resolved_paths.resolved_xtts_dir(),
+                filename=wav_file.filename or "",
+                wav_bytes=data,
+                max_bytes=max_upload_bytes,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return {"speaker": saved.to_public_dict()}
 
     @app.get("/api/templates")
     def get_templates() -> dict[str, list[dict[str, Any]]]:
@@ -229,24 +279,16 @@ def create_app(
             )
 
         try:
-            if request.engine == "kokoro":
-                voice = resolve_kokoro_voice(
-                    resolved_paths.resolved_kokoro_dir(),
-                    request.model_id,
-                )
-                raw_wav = kokoro_engine.synthesize_wav(voice, request.text)
-                model_label = voice.id
-            elif request.engine == "edge":
-                edge_voice = resolve_edge_voice(request.model_id)
-                raw_wav = edge_engine.synthesize_wav(edge_voice, request.text)
-                model_label = edge_voice.id
-            else:
-                model = resolve_voice_model(
-                    resolved_paths.models_dir,
-                    request.model_id,
-                )
-                raw_wav = piper_engine.synthesize_wav(model, request.text)
-                model_label = model.id
+            raw_wav, model_label = _dispatch_synthesis(
+                request=request,
+                paths=resolved_paths,
+                piper_engine=piper_engine,
+                kokoro_engine=kokoro_engine,
+                edge_engine=edge_engine,
+                gemini_engine=gemini_engine,
+                elevenlabs_engine=elevenlabs_engine,
+                xtts_engine=xtts_engine,
+            )
 
             resolved_alarm = (
                 request.alarm_type
@@ -254,7 +296,6 @@ def create_app(
                 else ("chime" if request.include_chime else "none")
             )
             chime_path = resolved_paths.resolved_alarm_path(resolved_alarm)
-
             processed_wav = process_announcement(
                 speech_wav=raw_wav,
                 profile=request.profile,
@@ -272,7 +313,7 @@ def create_app(
             raise HTTPException(status_code=404, detail=str(exc)) from exc
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
-        except (KokoroError, EdgeTTSError) as exc:
+        except (KokoroError, EdgeTTSError, CloudTTSError, XttsError) as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         except RuntimeError as exc:
             LOGGER.exception("TTS synthesis failed")
@@ -294,3 +335,54 @@ def create_app(
 
     _mount_static_assets(app, resolved_paths.project_root)
     return app
+
+
+def _dispatch_synthesis(
+    request: SynthesizeRequest,
+    paths: AppPaths,
+    piper_engine: PiperSynthesizer,
+    kokoro_engine: KokoroSynthesizer,
+    edge_engine: EdgeTTSSynthesizer,
+    gemini_engine: GeminiTTSSynthesizer,
+    elevenlabs_engine: ElevenLabsSynthesizer,
+    xtts_engine: XttsSynthesizer,
+) -> tuple[bytes, str]:
+    """Route a synthesis request to the selected TTS backend."""
+    if request.engine == "kokoro":
+        voice = resolve_kokoro_voice(paths.resolved_kokoro_dir(), request.model_id)
+        return kokoro_engine.synthesize_wav(voice, request.text), voice.id
+    if request.engine == "edge":
+        edge_voice = resolve_edge_voice(request.model_id)
+        wav = edge_engine.synthesize_wav(
+            edge_voice,
+            request.text,
+            rate=request.edge_rate,
+            pitch=request.edge_pitch,
+        )
+        return wav, edge_voice.id
+    if request.engine == "gemini":
+        wav = gemini_engine.synthesize_wav(
+            voice_name=request.model_id,
+            text=request.text,
+            api_key=request.api_key,
+            style_prompt=request.style_prompt,
+        )
+        return wav, request.model_id
+    if request.engine == "elevenlabs":
+        wav = elevenlabs_engine.synthesize_wav(
+            voice_id=request.model_id,
+            text=request.text,
+            api_key=request.api_key,
+        )
+        return wav, request.model_id
+    if request.engine == "xtts":
+        speaker = resolve_xtts_speaker(paths.resolved_xtts_dir(), request.model_id)
+        wav = xtts_engine.synthesize_wav(
+            speaker=speaker,
+            text=request.text,
+            language=request.xtts_language,
+        )
+        return wav, speaker.id
+
+    model = resolve_voice_model(paths.models_dir, request.model_id)
+    return piper_engine.synthesize_wav(model, request.text), model.id

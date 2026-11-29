@@ -35,6 +35,10 @@ class AppPaths:
         """Return the saved WAV library directory, defaulting to assets/saved."""
         return self.saved_dir or (self.project_root / "assets" / "saved")
 
+    def resolved_xtts_dir(self) -> Path:
+        """Return the XTTS-v2 reference WAV directory, defaulting to models/xtts."""
+        return self.models_dir / "xtts"
+
     def resolved_alarm_path(self, alarm_type: str) -> Path | None:
         """Resolve the WAV path for a given alarm type."""
         mapping: dict[str, Path] = {

@@ -93,9 +93,17 @@ def test_edge_synthesizer_flow(monkeypatch: pytest.MonkeyPatch) -> None:
     assert is_edge_tts_available() is True
 
     class _FakeCommunicate:
-        def __init__(self, text: str, voice: str) -> None:
+        def __init__(
+            self,
+            text: str,
+            voice: str,
+            rate: str = "+0%",
+            pitch: str = "+0Hz",
+        ) -> None:
             self.text = text
             self.voice = voice
+            self.rate = rate
+            self.pitch = pitch
 
         async def stream(self) -> AsyncIterator[dict[str, Any]]:
             yield {"type": "WordBoundary", "data": b""}
@@ -111,5 +119,10 @@ def test_edge_synthesizer_flow(monkeypatch: pytest.MonkeyPatch) -> None:
         lambda raw: sample_wav if raw == b"CHUNK1CHUNK2" else b"",
     )
 
-    out = synth.synthesize_wav(voice, "Dikkat, test.")
+    out = synth.synthesize_wav(voice, "Dikkat, test.", rate="-10%", pitch="-6Hz")
     assert out == sample_wav
+
+    with pytest.raises(ValueError, match="rate"):
+        synth.synthesize_wav(voice, "Test", rate="fast")
+    with pytest.raises(ValueError, match="pitch"):
+        synth.synthesize_wav(voice, "Test", pitch="deep")

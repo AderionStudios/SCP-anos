@@ -76,19 +76,80 @@
             <label for="studio-engine">SES MOTORU</label>
             <select id="studio-engine" name="studio-engine">
               <option value="edge" selected>
-                Microsoft Edge-TTS (TR / EN · İndirme Gerekmez)
+                Microsoft Edge-TTS (TR / EN · Hız &amp; Ton Ayarlı)
+              </option>
+              <option value="gemini">
+                Gemini TTS (TR / EN · Stil Talimatlı · En Doğal)
+              </option>
+              <option value="elevenlabs">
+                ElevenLabs Multilingual v2 (TR / EN · API Anahtarı)
               </option>
               <option value="piper">Piper TTS (.onnx — Çevrimdışı TR / EN)</option>
               <option value="kokoro">Kokoro-82M (.pt — Çevrimdışı EN)</option>
+              <option value="xtts">
+                Coqui XTTS-v2 (Çevrimdışı WAV Ses Klonlama)
+              </option>
             </select>
           </div>
 
           <div class="field-group">
-            <label for="studio-model">YÜKLÜ SES MODELİ</label>
+            <label for="studio-model">SES / MODEL SEÇİMİ</label>
             <select id="studio-model" name="studio-model">
-              <option value="">Yüklü model bulunamadı</option>
+              <option value="">Yükleniyor...</option>
             </select>
           </div>
+        </div>
+
+        <div id="edge-options" class="two-col">
+          <div class="field-group">
+            <label for="edge-rate">EDGE-TTS HIZ (RATE)</label>
+            <select id="edge-rate">
+              <option value="-20%">-20% (Çok Ağır / Dramatik)</option>
+              <option value="-12%">-12% (Ağır Tesis Anonsu)</option>
+              <option value="-8%" selected>-8% (Ciddi PA · Önerilen)</option>
+              <option value="+0%">+0% (Normal)</option>
+              <option value="+10%">+10% (Acil / Hızlı)</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label for="edge-pitch">EDGE-TTS KALINLIK (PITCH)</label>
+            <select id="edge-pitch">
+              <option value="-12Hz">-12Hz (Çok Kalın / Derin)</option>
+              <option value="-6Hz" selected>-6Hz (Kalın PA · Önerilen)</option>
+              <option value="+0Hz">+0Hz (Normal)</option>
+              <option value="+4Hz">+4Hz (İnce)</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="cloud-options" class="upload-box" hidden>
+          <div class="field-group">
+            <label for="cloud-api-key">
+              API ANAHTARI (.env içinde tanımlıysa boş bırakabilirsiniz)
+            </label>
+            <input
+              id="cloud-api-key"
+              type="password"
+              autocomplete="off"
+              placeholder="GEMINI_API_KEY veya ELEVENLABS_API_KEY"
+            />
+          </div>
+          <div id="gemini-style-group" class="field-group">
+            <label for="gemini-style">GEMINI STİL / TON TALİMATI</label>
+            <input
+              id="gemini-style"
+              type="text"
+              value="Soğuk, ciddi, ağırbaşlı bir yeraltı tesisi hoparlör anonsu gibi oku:"
+            />
+          </div>
+        </div>
+
+        <div id="xtts-options" class="field-group" hidden>
+          <label for="xtts-language">XTTS-v2 KONUŞMA DİLİ</label>
+          <select id="xtts-language">
+            <option value="tr" selected>Türkçe (tr)</option>
+            <option value="en">English (en)</option>
+          </select>
         </div>
 
         <div class="two-col">
@@ -156,6 +217,16 @@
             <input id="kokoro-file" type="file" accept=".pt" required />
           </div>
           <button id="kokoro-upload-btn" type="submit">Kokoro Sesi Yükle (.pt)</button>
+        </form>
+
+        <form id="xtts-upload-form" class="upload-box" hidden>
+          <div class="field-group">
+            <label for="xtts-file">
+              XTTS-v2 REFERANS SES ÖRNEĞİ (.wav · 6–10 saniye temiz konuşma)
+            </label>
+            <input id="xtts-file" type="file" accept=".wav,audio/wav" required />
+          </div>
+          <button id="xtts-upload-btn" type="submit">XTTS Referans WAV Yükle</button>
         </form>
       </section>
 

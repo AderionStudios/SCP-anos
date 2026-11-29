@@ -6,6 +6,7 @@ import asyncio
 import importlib.util
 import io
 import logging
+import re
 import subprocess
 import wave
 from dataclasses import asdict, dataclass
@@ -14,6 +15,9 @@ from typing import Any
 import numpy as np
 
 LOGGER = logging.getLogger(__name__)
+
+RATE_PATTERN = re.compile(r"^[+-]\d{1,2}%$")
+PITCH_PATTERN = re.compile(r"^[+-]\d{1,2}Hz$")
 
 
 class EdgeTTSError(RuntimeError):
@@ -155,10 +159,31 @@ def decode_mp3_to_wav(mp3_bytes: bytes) -> bytes:
     return completed.stdout
 
 
-async def _stream_edge_mp3(voice_id: str, text: str) -> bytes:
+def validate_edge_rate(rate: str) -> str:
+    """Validate an Edge-TTS rate modifier such as '-10%' or '+0%'."""
+    cleaned = rate.strip() or "+0%"
+    if not RATE_PATTERN.match(cleaned):
+        raise ValueError(f"Invalid Edge-TTS rate: {rate} (expected e.g. '-10%')")
+    return cleaned
+
+
+def validate_edge_pitch(pitch: str) -> str:
+    """Validate an Edge-TTS pitch modifier such as '-8Hz' or '+0Hz'."""
+    cleaned = pitch.strip() or "+0Hz"
+    if not PITCH_PATTERN.match(cleaned):
+        raise ValueError(f"Invalid Edge-TTS pitch: {pitch} (expected e.g. '-8Hz')")
+    return cleaned
+
+
+async def _stream_edge_mp3(
+    voice_id: str,
+    text: str,
+    rate: str = "+0%",
+    pitch: str = "+0Hz",
+) -> bytes:
     """Stream MP3 audio chunks asynchronously from Microsoft Edge-TTS."""
     edge_tts = _import_edge_tts()
-    communicate = edge_tts.Communicate(text, voice=voice_id)
+    communicate = edge_tts.Communicate(text, voice=voice_id, rate=rate, pitch=pitch)
     chunks: list[bytes] = []
     async for chunk in communicate.stream():
         if chunk.get("type") == "audio" and chunk.get("data"):
@@ -169,22 +194,34 @@ async def _stream_edge_mp3(voice_id: str, text: str) -> bytes:
 class EdgeTTSSynthesizer:
     """Synchronous wrapper around Microsoft Edge-TTS neural voices."""
 
-    def synthesize_wav(self, voice: EdgeVoice, text: str) -> bytes:
+    def synthesize_wav(
+        self,
+        voice: EdgeVoice,
+        text: str,
+        rate: str = "+0%",
+        pitch: str = "+0Hz",
+    ) -> bytes:
         """Synthesize text using an Edge-TTS neural voice into 16-bit PCM WAV bytes."""
         cleaned = text.strip()
         if not cleaned:
             raise ValueError("Announcement text must not be empty")
+        safe_rate = validate_edge_rate(rate)
+        safe_pitch = validate_edge_pitch(pitch)
         if not is_edge_tts_available():
             raise EdgeTTSError("edge-tts paketi kurulu değil. Kurmak için: uv sync")
 
         try:
-            mp3_bytes = asyncio.run(_stream_edge_mp3(voice.id, cleaned))
+            mp3_bytes = asyncio.run(
+                _stream_edge_mp3(voice.id, cleaned, rate=safe_rate, pitch=safe_pitch)
+            )
         except Exception as exc:
             raise EdgeTTSError(f"Edge-TTS bağlantı/sentez hatası: {exc}") from exc
 
         LOGGER.debug(
-            "Synthesized %d MP3 bytes with Edge-TTS '%s'",
+            "Synthesized %d MP3 bytes with Edge-TTS '%s' (rate=%s, pitch=%s)",
             len(mp3_bytes),
             voice.id,
+            safe_rate,
+            safe_pitch,
         )
         return decode_mp3_to_wav(mp3_bytes)
