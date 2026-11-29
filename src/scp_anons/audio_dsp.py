@@ -215,32 +215,35 @@ def _run_ffmpeg_filter(
     filter_graph: str,
 ) -> bytes | None:
     """Apply an ffmpeg audio filter graph to WAV bytes; return None on failure."""
-    completed = subprocess.run(
-        [
-            "ffmpeg",
-            "-hide_banner",
-            "-loglevel",
-            "error",
-            "-f",
-            "wav",
-            "-i",
-            "pipe:0",
-            "-af",
-            filter_graph,
-            "-f",
-            "wav",
-            "-acodec",
-            "pcm_s16le",
-            "-ar",
-            str(sample_rate),
-            "-ac",
-            "2",
-            "pipe:1",
-        ],
-        input=wav_bytes,
-        capture_output=True,
-        check=False,
-    )
+    try:
+        completed = subprocess.run(
+            [
+                "ffmpeg",
+                "-hide_banner",
+                "-loglevel",
+                "error",
+                "-f",
+                "wav",
+                "-i",
+                "pipe:0",
+                "-af",
+                filter_graph,
+                "-f",
+                "wav",
+                "-acodec",
+                "pcm_s16le",
+                "-ar",
+                str(sample_rate),
+                "-ac",
+                "2",
+                "pipe:1",
+            ],
+            input=wav_bytes,
+            capture_output=True,
+            check=False,
+        )
+    except FileNotFoundError:
+        return None
     if completed.returncode == 0 and completed.stdout.startswith(b"RIFF"):
         return completed.stdout
     return None

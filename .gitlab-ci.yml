@@ -8,6 +8,7 @@ qa-and-tests:
   stage: qa
   image: ghcr.io/astral-sh/uv:python3.11-bookworm-slim
   script:
+    - apt-get update && apt-get install -y --no-install-recommends ffmpeg espeak-ng libsndfile1
     - uv sync --frozen
     - uv run pytest --cov=src/scp_anons --cov-report=term-missing --cov-fail-under=90
     - uv run python scripts/run_qa.py
