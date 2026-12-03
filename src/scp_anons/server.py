@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
-from fastapi import FastAPI, File, HTTPException, Response, UploadFile
+from fastapi import FastAPI, File, HTTPException, Request, Response, UploadFile
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -54,6 +55,16 @@ from scp_anons.pronunciation import (
     load_lexicon,
     save_lexicon_entry,
 )
+from scp_anons.rvc_client import (
+    RvcClient,
+    RvcError,
+    is_rvc_configured,
+    list_local_rvc_models,
+    list_rvc_models,
+    resolve_local_rvc_model,
+    save_rvc_model,
+)
+from scp_anons.rvc_engine import BuiltinRvcEngine
 from scp_anons.templates import delete_template, load_templates, save_template
 from scp_anons.tts import PiperSynthesizer
 from scp_anons.xtts_engine import (
@@ -86,6 +97,10 @@ class SynthesizeRequest(BaseModel):
     speed: float = Field(default=1.0, ge=0.50, le=2.00)
     pitch_semitones: float = Field(default=0.0, ge=-12.0, le=12.0)
     apply_pronunciation: bool = Field(default=True)
+    use_rvc: bool = Field(default=False)
+    rvc_model: str | None = Field(default=None, max_length=128)
+    rvc_pitch: int = Field(default=0, ge=-12, le=12)
+    rvc_api_url: str | None = Field(default=None, max_length=256)
     api_key: str | None = Field(default=None, max_length=256)
     style_prompt: str | None = Field(default=None, max_length=500)
     xtts_language: str = Field(default="tr", max_length=16)
@@ -127,6 +142,8 @@ def create_app(
     gemini_synthesizer: GeminiTTSSynthesizer | None = None,
     elevenlabs_synthesizer: ElevenLabsSynthesizer | None = None,
     xtts_synthesizer: XttsSynthesizer | None = None,
+    rvc_client: RvcClient | None = None,
+    rvc_engine: BuiltinRvcEngine | None = None,
     max_upload_bytes: int = DEFAULT_MAX_UPLOAD_BYTES,
 ) -> FastAPI:
     """Create and configure the SCP Anons FastAPI application."""
@@ -137,8 +154,20 @@ def create_app(
     gemini_engine = gemini_synthesizer or GeminiTTSSynthesizer()
     elevenlabs_engine = elevenlabs_synthesizer or ElevenLabsSynthesizer()
     xtts_engine = xtts_synthesizer or XttsSynthesizer()
+    remote_rvc = rvc_client or RvcClient()
+    builtin_rvc = rvc_engine or BuiltinRvcEngine()
 
     app = FastAPI(title="SCP Anons PA System V6", version=__version__)
+
+    @app.middleware("http")
+    async def disable_frontend_cache(
+        request: Request,
+        call_next: Callable[[Request], Awaitable[Response]],
+    ) -> Response:
+        response = await call_next(request)
+        if request.url.path == "/" or request.url.path.startswith("/src/"):
+            response.headers["Cache-Control"] = "no-cache, must-revalidate"
+        return response
 
     @app.get("/api/health")
     def health_check() -> dict[str, Any]:
@@ -149,7 +178,43 @@ def create_app(
             "kokoro_available": is_kokoro_available(),
             "edge_tts_available": is_edge_tts_available(),
             "xtts_available": is_xtts_available(),
+            "rvc_available": True,
+            "rvc_configured": is_rvc_configured(),
         }
+
+    @app.get("/api/rvc/models")
+    def get_rvc_models(api_url: str | None = None) -> dict[str, Any]:
+        try:
+            remote_models = list_rvc_models(api_url)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        local_models = list_local_rvc_models(resolved_paths.resolved_rvc_dir())
+        merged = sorted(set(local_models) | set(remote_models))
+        return {
+            "configured": is_rvc_configured(api_url),
+            "models": merged,
+        }
+
+    @app.post("/api/rvc/upload", status_code=201)
+    async def upload_rvc_model(
+        pth_file: Annotated[UploadFile, File(...)],
+        index_file: Annotated[UploadFile | None, File()] = None,
+    ) -> dict[str, Any]:
+        pth_bytes = await pth_file.read()
+        index_bytes = await index_file.read() if index_file is not None else None
+        index_name = index_file.filename if index_file is not None else None
+        try:
+            saved = save_rvc_model(
+                rvc_dir=resolved_paths.resolved_rvc_dir(),
+                pth_name=pth_file.filename or "",
+                pth_bytes=pth_bytes,
+                max_bytes=max_upload_bytes,
+                index_name=index_name,
+                index_bytes=index_bytes,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return {"model": saved}
 
     @app.get("/api/models")
     def get_models() -> dict[str, list[dict[str, Any]]]:
@@ -336,6 +401,25 @@ def create_app(
                 xtts_engine=xtts_engine,
             )
 
+            if request.use_rvc:
+                if is_rvc_configured(request.rvc_api_url):
+                    raw_wav = remote_rvc.convert_wav(
+                        wav_bytes=raw_wav,
+                        model_name=request.rvc_model or "",
+                        pitch_shift=request.rvc_pitch,
+                        api_url=request.rvc_api_url,
+                    )
+                else:
+                    pth_path = resolve_local_rvc_model(
+                        resolved_paths.resolved_rvc_dir(),
+                        request.rvc_model or "",
+                    )
+                    raw_wav = builtin_rvc.convert_wav(
+                        wav_bytes=raw_wav,
+                        pth_path=pth_path,
+                        pitch_shift=request.rvc_pitch,
+                    )
+
             resolved_alarm = (
                 request.alarm_type
                 if request.alarm_type is not None
@@ -361,7 +445,7 @@ def create_app(
             raise HTTPException(status_code=404, detail=str(exc)) from exc
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
-        except (KokoroError, EdgeTTSError, CloudTTSError, XttsError) as exc:
+        except (KokoroError, EdgeTTSError, CloudTTSError, XttsError, RvcError) as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         except RuntimeError as exc:
             LOGGER.exception("TTS synthesis failed")

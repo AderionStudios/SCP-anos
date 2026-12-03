@@ -44,6 +44,22 @@ DEFAULT_TEMPLATES: tuple[AnnouncementTemplate, ...] = (
         defaults={"birim": "Alpha-1", "bolge": "Sektör 3"},
     ),
     AnnouncementTemplate(
+        id="mtf_briefing_tr",
+        name="MTF Görev & Durum Anonsu (TR)",
+        language="tr",
+        pattern=(
+            "Dikkat, dikkat. Mobil Görev Gücü {mtf_numarasi}, kod adı {kod_adi}, "
+            "{gorev_alani} operasyonuna atanmıştır. Mevcut durum: {durum}. "
+            "Tüm personel standart protokol gereği hareket etsin."
+        ),
+        defaults={
+            "mtf_numarasi": "Epsilon-11",
+            "kod_adi": "Nine-Tailed Fox",
+            "gorev_alani": "Sektör 3 muhafaza ihlali",
+            "durum": "Tesis içi güvenlik ve yeniden muhafaza operasyonu sürüyor",
+        },
+    ),
+    AnnouncementTemplate(
         id="breach_tr",
         name="Muhafaza İhlali (TR)",
         language="tr",
@@ -85,6 +101,22 @@ DEFAULT_TEMPLATES: tuple[AnnouncementTemplate, ...] = (
             "All personnel maintain standard containment protocol."
         ),
         defaults={"unit": "Alpha-1", "zone": "Sector 3"},
+    ),
+    AnnouncementTemplate(
+        id="mtf_briefing_en",
+        name="MTF Briefing & Status (EN)",
+        language="en",
+        pattern=(
+            "Attention. Mobile Task Force {mtf_number}, designated {codename}, "
+            "is deployed for {works}. Current situation: {situation}. "
+            "All personnel maintain standard containment protocol."
+        ),
+        defaults={
+            "mtf_number": "Epsilon-11",
+            "codename": "Nine-Tailed Fox",
+            "works": "Site-19 containment breach response",
+            "situation": "Re-containment and internal security operations underway",
+        },
     ),
     AnnouncementTemplate(
         id="breach_en",

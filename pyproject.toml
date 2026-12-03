@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "scp-anons"
-version = "2.4.0"
+version = "2.5.0"
 description = "SCP Foundation PA System V6 — Multi-Engine Dynamic Pattern PA Studio."
 readme = "README.md"
 license = "Apache-2.0"

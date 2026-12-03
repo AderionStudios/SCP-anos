@@ -4,9 +4,9 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Foundation / PA System V6 — Dinamik Anons Stüdyosu</title>
-    <link rel="stylesheet" href="src/css/styles.css?v=2.4.1" />
-    <script src="src/js/data.js?v=2.4.1" defer></script>
-    <script src="src/js/app.js?v=2.4.1" defer></script>
+    <link rel="stylesheet" href="src/css/styles.css?v=2.5.1" />
+    <script src="src/js/data.js?v=2.5.1" defer></script>
+    <script src="src/js/app.js?v=2.5.1" defer></script>
   </head>
   <body>
     <header class="page-header">
@@ -207,6 +207,34 @@
           <button id="dsp-reset-btn" type="button">Hız &amp; Pitch Sıfırla</button>
         </div>
 
+        <label class="checkbox-label" for="studio-use-rvc">
+          <input id="studio-use-rvc" type="checkbox" />
+          RVC Ses Dönüştürme (Yerleşik: TTS → RVC → PA Efektleri)
+        </label>
+
+        <div id="rvc-options" class="upload-box" hidden>
+          <div class="two-col">
+            <div class="field-group">
+              <label for="rvc-model">YÜKLÜ RVC MODELİ (.pth)</label>
+              <select id="rvc-model">
+                <option value="">Yüklü RVC modeli yok — aşağıdan yükleyin</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label for="rvc-pitch">RVC PITCH KAYDIRMA (SEMITONES)</label>
+              <select id="rvc-pitch">
+                <option value="-12">-12 (Bir Oktav Kalın)</option>
+                <option value="-6">-6</option>
+                <option value="-3">-3</option>
+                <option value="0" selected>0 (Orijinal)</option>
+                <option value="3">+3</option>
+                <option value="6">+6</option>
+                <option value="12">+12 (Bir Oktav İnce)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
         <label class="checkbox-label" for="studio-pronunciation">
           <input id="studio-pronunciation" type="checkbox" checked />
           Fonetik Telaffuz Sözlüğü (SCP → Es Si Pi, MTF → Em Ti Ef, Euclid → Yüklid...)
@@ -259,7 +287,7 @@
       </section>
 
       <section class="control-panel" aria-label="Ses modeli yükleme">
-        <h2 class="panel-title">2. SES MODELLERİ YÜKLE (PIPER &amp; KOKORO)</h2>
+        <h2 class="panel-title">2. SES MODELLERİ YÜKLE (PIPER · KOKORO · XTTS · RVC)</h2>
 
         <form id="upload-form" class="upload-box">
           <div class="field-group">
@@ -289,6 +317,18 @@
             <input id="xtts-file" type="file" accept=".wav,audio/wav" required />
           </div>
           <button id="xtts-upload-btn" type="submit">XTTS Referans WAV Yükle</button>
+        </form>
+
+        <form id="rvc-upload-form" class="upload-box">
+          <div class="field-group">
+            <label for="rvc-pth-file">RVC SES MODELİ (.pth)</label>
+            <input id="rvc-pth-file" type="file" accept=".pth" required />
+          </div>
+          <div class="field-group">
+            <label for="rvc-index-file">RVC INDEX DOSYASI (.index · İsteğe Bağlı)</label>
+            <input id="rvc-index-file" type="file" accept=".index" />
+          </div>
+          <button id="rvc-upload-btn" type="submit">RVC Modeli Yükle (.pth)</button>
         </form>
       </section>
 

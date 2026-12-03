@@ -16,6 +16,8 @@ from scp_anons.config import AppPaths
 from scp_anons.edge_tts_engine import EdgeTTSError, EdgeTTSSynthesizer, EdgeVoice
 from scp_anons.kokoro_tts import KokoroError, KokoroSynthesizer, KokoroVoice
 from scp_anons.models import VoiceModel
+from scp_anons.rvc_client import RvcClient
+from scp_anons.rvc_engine import BuiltinRvcEngine
 from scp_anons.server import create_app
 from scp_anons.tts import PiperSynthesizer
 
@@ -104,14 +106,42 @@ class _StubEdgeSynthesizer(EdgeTTSSynthesizer):
         return _make_wav_bytes()
 
 
+class _StubRvcClient(RvcClient):
+    """Deterministic test double for RvcClient."""
+
+    def convert_wav(
+        self,
+        wav_bytes: bytes,
+        model_name: str,
+        pitch_shift: int = 0,
+        api_url: str | None = None,
+    ) -> bytes:
+        return wav_bytes
+
+
+class _StubBuiltinRvcEngine(BuiltinRvcEngine):
+    """Deterministic test double for BuiltinRvcEngine."""
+
+    def convert_wav(
+        self,
+        wav_bytes: bytes,
+        pth_path: Path,
+        pitch_shift: int = 0,
+    ) -> bytes:
+        assert pth_path.is_file()
+        return wav_bytes
+
+
 def test_health_index_upload_list_and_synthesize(tmp_path: Path) -> None:
-    """Full end-to-end API flow for Piper, Kokoro, and Edge-TTS engines."""
+    """Full end-to-end API flow for Piper, Kokoro, Edge-TTS, and built-in RVC."""
     paths = _make_paths(tmp_path)
     app = create_app(
         paths=paths,
         synthesizer=_StubSynthesizer(),
         kokoro_synthesizer=_StubKokoroSynthesizer(),
         edge_synthesizer=_StubEdgeSynthesizer(),
+        rvc_client=_StubRvcClient(),
+        rvc_engine=_StubBuiltinRvcEngine(),
     )
     client = TestClient(app)
 
@@ -184,6 +214,15 @@ def test_health_index_upload_list_and_synthesize(tmp_path: Path) -> None:
     assert no_alarm_synth.status_code == 200
     assert no_alarm_synth.content.startswith(b"RIFF")
 
+    rvc_up = client.post(
+        "/api/rvc/upload",
+        files={"pth_file": ("cassie_v2.pth", b"FAKE_PTH", "application/octet-stream")},
+    )
+    assert rvc_up.status_code == 201
+    rvc_list = client.get("/api/rvc/models")
+    assert rvc_list.status_code == 200
+    assert "cassie_v2" in rvc_list.json()["models"]
+
     edge_synth = client.post(
         "/api/synthesize",
         json={
@@ -192,6 +231,9 @@ def test_health_index_upload_list_and_synthesize(tmp_path: Path) -> None:
             "text": "Dikkat, Alpha-1 tesise girdi.",
             "profile": "pa",
             "alarm_type": "chime",
+            "use_rvc": True,
+            "rvc_model": "cassie_v2",
+            "rvc_pitch": -3,
         },
     )
     assert edge_synth.status_code == 200

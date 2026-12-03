@@ -3,6 +3,9 @@ services:
     image: ghcr.io/aderionstudios/scp-anos:latest
     container_name: scp-anons
     restart: unless-stopped
+    environment:
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - ELEVENLABS_API_KEY=${ELEVENLABS_API_KEY:-}
     volumes:
       - scp_anons_models:/app/models:Z
       - scp_anons_data:/app/data:Z
@@ -23,7 +26,7 @@ services:
       resources:
         limits:
           cpus: "2.00"
-          memory: 2G
+          memory: 3G
         reservations:
           cpus: "0.25"
           memory: 512M

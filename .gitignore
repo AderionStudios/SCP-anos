@@ -22,3 +22,17 @@ venv/
 .coverage
 htmlcov/
 dist/
+
+# Voice models & user-generated audio (keep .gitkeep placeholders only)
+models/*
+!models/.gitkeep
+!models/kokoro/
+models/kokoro/*
+!models/kokoro/.gitkeep
+!models/xtts/
+models/xtts/*
+!models/xtts/.gitkeep
+!models/rvc/
+models/rvc/*
+!models/rvc/.gitkeep
+data/saved/*.wav

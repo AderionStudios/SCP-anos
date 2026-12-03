@@ -5,7 +5,7 @@
   "use strict";
 
   const APP_CONFIG = Object.freeze({
-    version: "2.4.0",
+    version: "2.5.0",
     debugStorageKey: "scp_anons_debug",
     apiBase: "/api",
   });

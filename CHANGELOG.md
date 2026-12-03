@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.5.0] - 2026-12-03
+
+### Added
+- **Yerleşik Pure-PyTorch RVC (STS) Motoru (`src/scp_anons/rvc_arch.py`, `src/scp_anons/rvc_engine.py`):** Harici sidecar konteyner olmadan doğrudan `uv run scp-anons` içinde çalışan RVC v1 (ContentVec `final_proj` 256-dim) ve v2 (768-dim) ses dönüştürme (`TTS → RVC → PA Efektleri`).
+- Web arayüzünden doğrudan `.pth` (+ isteğe bağlı `.index`) RVC modeli yükleme (`POST /api/rvc/upload`, `GET /api/rvc/models`) ve açılır listeden seçme.
+- **MTF Görev & Durum Anonsu şablonları (`mtf_briefing_tr`, `mtf_briefing_en`):** `{mtf_numarasi}`, `{kod_adi}`, `{gorev_alani}`, `{durum}` alanlarıyla dinamik TR/EN şablonlar.
+- Frontend HTML/JS/CSS önbellek tutarsızlığını önleyen `Cache-Control: no-cache, must-revalidate` middleware'i.
+
 ## [2.4.0] - 2026-11-29
 
 ### Added

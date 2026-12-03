@@ -499,6 +499,85 @@
   }
 
   /**
+   * Populate the RVC model dropdown from local & sidecar models.
+   * @param {Record<string, HTMLElement>} ui
+   * @param {Array<string>} models
+   */
+  function renderRvcModels(ui, models) {
+    const prev = ui.rvcModel.value;
+    ui.rvcModel.innerHTML = "";
+    if (models.length === 0) {
+      const opt = document.createElement("option");
+      opt.value = "";
+      opt.textContent = "Yüklü RVC modeli yok — aşağıdan .pth yükleyin";
+      ui.rvcModel.appendChild(opt);
+      return;
+    }
+    for (const name of models) {
+      const opt = document.createElement("option");
+      opt.value = name;
+      opt.textContent = name;
+      ui.rvcModel.appendChild(opt);
+    }
+    if (prev && models.includes(prev)) {
+      ui.rvcModel.value = prev;
+    }
+  }
+
+  /**
+   * Fetch available RVC models from the API.
+   * @param {Record<string, HTMLElement>} ui
+   */
+  async function refreshRvcModels(ui) {
+    const response = await fetch(`${APP_CONFIG.apiBase}/rvc/models`);
+    if (!response.ok) {
+      return;
+    }
+    const payload = await response.json();
+    renderRvcModels(ui, payload.models || []);
+  }
+
+  /**
+   * Upload an RVC .pth (and optional .index) model directly from the web UI.
+   * @param {Record<string, HTMLElement>} ui
+   */
+  async function handleRvcUpload(ui) {
+    const pth = ui.rvcPthFile.files[0];
+    if (!pth) {
+      setStatusMessage(ui.status, "Lütfen bir RVC .pth dosyası seçin.");
+      return;
+    }
+    const formData = new FormData();
+    formData.append("pth_file", pth);
+    if (ui.rvcIndexFile.files[0]) {
+      formData.append("index_file", ui.rvcIndexFile.files[0]);
+    }
+    ui.rvcUploadBtn.disabled = true;
+    setStatusMessage(ui.status, "");
+    try {
+      const response = await fetch(`${APP_CONFIG.apiBase}/rvc/upload`, {
+        method: "POST",
+        body: formData,
+      });
+      const payload = await response.json();
+      if (!response.ok) {
+        throw new Error(payload.detail || "RVC modeli yüklenemedi.");
+      }
+      await refreshRvcModels(ui);
+      if (payload.model && payload.model.id) {
+        ui.rvcModel.value = payload.model.id;
+      }
+      ui.useRvc.checked = true;
+      ui.rvcOptions.hidden = false;
+      ui.rvcUploadForm.reset();
+    } catch (error) {
+      setStatusMessage(ui.status, String(error.message || error));
+    } finally {
+      ui.rvcUploadBtn.disabled = false;
+    }
+  }
+
+  /**
    * Render the editable phonetic pronunciation lexicon list.
    * @param {Record<string, HTMLElement>} ui
    * @param {Record<string, string>} entries
@@ -616,6 +695,9 @@
           speed: parseFloat(ui.speed.value),
           pitch_semitones: parseFloat(ui.pitch.value),
           apply_pronunciation: ui.pronunciation.checked,
+          use_rvc: ui.useRvc.checked,
+          rvc_model: ui.rvcModel.value.trim() || null,
+          rvc_pitch: parseInt(ui.rvcPitch.value, 10) || 0,
           api_key: ui.cloudApiKey.value.trim() || null,
           style_prompt: ui.geminiStyle.value.trim() || null,
           xtts_language: ui.xttsLanguage.value,
@@ -665,8 +747,9 @@
       const health = await response.json();
       const kokoroNote = health.kokoro_available ? "Kokoro hazır" : "Kokoro yok";
       const edgeNote = health.edge_tts_available ? "Edge-TTS hazır" : "Edge-TTS yok";
+      const rvcNote = health.rvc_available ? "RVC yerleşik hazır" : "RVC yok";
       ui.hint.textContent =
-        `Sunucu aktif (v${health.version}) · ${edgeNote} · Piper hazır · ${kokoroNote}`;
+        `Sunucu aktif (v${health.version}) · ${edgeNote} · Piper · ${kokoroNote} · ${rvcNote}`;
       ui.hint.classList.add("online");
 
       await Promise.all([
@@ -674,6 +757,7 @@
         refreshModels(ui, state),
         refreshLibrary(ui),
         refreshLexicon(ui),
+        refreshRvcModels(ui),
       ]);
     } catch (_error) {
       ui.hint.textContent =
@@ -711,6 +795,10 @@
       pitch: getRequiredElement("studio-pitch"),
       pitchValue: getRequiredElement("pitch-value"),
       dspResetBtn: getRequiredElement("dsp-reset-btn"),
+      useRvc: getRequiredElement("studio-use-rvc"),
+      rvcOptions: getRequiredElement("rvc-options"),
+      rvcModel: getRequiredElement("rvc-model"),
+      rvcPitch: getRequiredElement("rvc-pitch"),
       pronunciation: getRequiredElement("studio-pronunciation"),
       lexiconForm: getRequiredElement("lexicon-form"),
       lexTerm: getRequiredElement("lex-term"),
@@ -734,6 +822,10 @@
       xttsUploadForm: getRequiredElement("xtts-upload-form"),
       xttsFile: getRequiredElement("xtts-file"),
       xttsUploadBtn: getRequiredElement("xtts-upload-btn"),
+      rvcUploadForm: getRequiredElement("rvc-upload-form"),
+      rvcPthFile: getRequiredElement("rvc-pth-file"),
+      rvcIndexFile: getRequiredElement("rvc-index-file"),
+      rvcUploadBtn: getRequiredElement("rvc-upload-btn"),
       libraryUploadForm: getRequiredElement("library-upload-form"),
       libraryWavFile: getRequiredElement("library-wav-file"),
       libraryUploadBtn: getRequiredElement("library-upload-btn"),
@@ -774,6 +866,10 @@
       event.preventDefault();
       handleXttsUpload(ui, state);
     });
+    ui.rvcUploadForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+      handleRvcUpload(ui);
+    });
     ui.libraryUploadForm.addEventListener("submit", (event) => {
       event.preventDefault();
       handleLibraryUpload(ui);
@@ -796,6 +892,10 @@
       syncDspLabels();
     });
     syncDspLabels();
+
+    ui.useRvc.addEventListener("change", () => {
+      ui.rvcOptions.hidden = !ui.useRvc.checked;
+    });
 
     ui.generateBtn.addEventListener("click", () => handleSynthesize(ui, state));
 

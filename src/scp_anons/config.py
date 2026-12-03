@@ -43,6 +43,10 @@ class AppPaths:
         """Return the pronunciation lexicon JSON path."""
         return self.project_root / "data" / "lexicon.json"
 
+    def resolved_rvc_dir(self) -> Path:
+        """Return the local RVC .pth model directory, defaulting to models/rvc."""
+        return self.models_dir / "rvc"
+
     def resolved_alarm_path(self, alarm_type: str) -> Path | None:
         """Resolve the WAV path for a given alarm type."""
         mapping: dict[str, Path] = {

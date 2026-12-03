@@ -42,6 +42,19 @@ def test_load_save_and_delete_templates(tmp_path: Path) -> None:
     assert len(seeded) == len(DEFAULT_TEMPLATES)
     assert tpl_file.is_file()
     assert seeded[0].to_public_dict()["placeholders"] == ["birim", "bolge"]
+    by_id = {item.id: item for item in seeded}
+    assert by_id["mtf_briefing_tr"].to_public_dict()["placeholders"] == [
+        "mtf_numarasi",
+        "kod_adi",
+        "gorev_alani",
+        "durum",
+    ]
+    assert by_id["mtf_briefing_en"].to_public_dict()["placeholders"] == [
+        "mtf_number",
+        "codename",
+        "works",
+        "situation",
+    ]
 
     created = save_template(
         templates_path=tpl_file,
