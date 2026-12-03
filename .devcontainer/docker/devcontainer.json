@@ -1,0 +1,30 @@
+{
+  "name": "SCP-Anons (Docker)",
+  "build": {
+    "dockerfile": "../Dockerfile",
+    "context": "../.."
+  },
+  "remoteUser": "vscode",
+  "forwardPorts": [8000],
+  "portsAttributes": {
+    "8000": {
+      "label": "SCP-Anons Web UI",
+      "onAutoForward": "notify"
+    }
+  },
+  "postCreateCommand": "uv sync --frozen",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "ms-python.python",
+        "charliermarsh.ruff",
+        "ms-python.mypy-type-checker",
+        "tamasfe.even-better-toml"
+      ],
+      "settings": {
+        "python.defaultInterpreterPath": "/workspaces/SCP-Anons/.venv/bin/python",
+        "python.testing.pytestEnabled": true
+      }
+    }
+  }
+}
